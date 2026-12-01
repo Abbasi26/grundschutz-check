@@ -5,7 +5,7 @@ BeforeAll {
 
 Describe 'Demo report' {
     BeforeAll {
-        $script:OutDir = Join-Path (Join-Path $script:RepoRoot '.oc-tmp') ('gsc-pester-' + [guid]::NewGuid().ToString('n'))
+        $script:OutDir = Join-Path (Join-Path $script:RepoRoot '.tmp') ('gsc-pester-' + [guid]::NewGuid().ToString('n'))
         $script:Report = Invoke-GrundschutzCheck -Demo -OutputDirectory $script:OutDir -Timestamp '2026-10-21T12:00:00Z'
     }
 
@@ -99,7 +99,7 @@ Describe 'Demo report' {
     }
 
     It 'shows N/A column in Grundschutz++ practice tables' {
-        $work = Join-Path $script:RepoRoot '.oc-tmp/opencode/report-na'
+        $work = Join-Path $script:RepoRoot '.tmp/report-na'
         New-Item -ItemType Directory -Path $work -Force | Out-Null
 
         # Build a modified catalog where GS-W11-038 (EnableLUA registry check)
@@ -220,7 +220,7 @@ Describe 'Findings CSV safety' {
     }
 
     It 'protects dangerous values when writing a CSV report file' {
-        $work = Join-Path $script:RepoRoot ('.oc-tmp/gsc-csv-safety-' + [guid]::NewGuid().ToString('n'))
+        $work = Join-Path $script:RepoRoot ('.tmp/gsc-csv-safety-' + [guid]::NewGuid().ToString('n'))
         try {
             $output = InModuleScope GrundschutzCheck -Parameters @{ Work = $work } {
                 param($Work)
@@ -255,7 +255,7 @@ Describe 'Findings CSV safety' {
 
 Describe 'Markdown report language switch' {
     BeforeAll {
-        $script:LangWork = Join-Path $script:RepoRoot '.oc-tmp/opencode/report-language'
+        $script:LangWork = Join-Path $script:RepoRoot '.tmp/report-language'
         if (Test-Path -LiteralPath $script:LangWork) {
             Remove-Item -LiteralPath $script:LangWork -Recurse -Force
         }
