@@ -32,6 +32,8 @@ function Invoke-GrundschutzCheck {
         [string[]]$Format = @('All'),
         [string]$Timestamp,
         [string]$ExceptionPath,
+        [ValidateRange(0, [int]::MaxValue)]
+        [int]$ExceptionExpiryWarningDays = 30,
         [string]$BaselinePath,
         [ValidateSet('en', 'de')]
         [string]$Language = 'en'
@@ -77,7 +79,7 @@ function Invoke-GrundschutzCheck {
         }
     }
 
-    $exceptionNotes = @(Set-GsExceptionStatus -Pairs $pairs -Exceptions $exceptions -Timestamp $Timestamp)
+    $exceptionNotes = @(Set-GsExceptionStatus -Pairs $pairs -Exceptions $exceptions -Timestamp $Timestamp -ExceptionExpiryWarningDays $ExceptionExpiryWarningDays)
 
     $document = New-GsReportDocument -Catalog $catalog -Evidence $evidence -Evaluations $pairs -Timestamp $Timestamp -Mode $mode
     if ($exceptionNotes.Count -gt 0) {

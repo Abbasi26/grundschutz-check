@@ -20,8 +20,6 @@ GrundschutzCheck stays read-only. Nothing here changes a client.
 
 | Idea | Where to start | Test |
 | --- | --- | --- |
-| Warn in the report when an exception expires within 30 days | `src/Exceptions.ps1` | new case in `tests/ExceptionsBaseline.Tests.ps1` |
-| Add an `accepted` column to the per-module tables in HTML and Markdown | `src/Report.ps1` | assert the column in `tests/Report.Tests.ps1` |
 | Accept a CSV exception file (`check_id,reason,owner,expires,ticket`) | `Read-GsExceptionFile` | same assertions as the JSON tests |
 | Translate the Markdown report headings to German behind a switch | `ConvertTo-GsMarkdownReport` | snapshot of headings |
 | Document a monthly baseline workflow with the Ansible example | `examples/ansible/` | review only |

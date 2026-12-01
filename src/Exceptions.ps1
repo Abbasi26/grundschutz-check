@@ -140,7 +140,7 @@ function Set-GsExceptionStatus {
     <#
         Applies exceptions to evaluation pairs in place. Returns notes for the report.
     #>
-    param($Pairs, $Exceptions, [string]$Timestamp)
+    param($Pairs, $Exceptions, [string]$Timestamp, [int]$ExceptionExpiryWarningDays = 30)
     $notes = New-Object System.Collections.Generic.List[string]
     if ($null -eq $Exceptions -or $Exceptions.Count -eq 0) { return $notes.ToArray() }
     $runDate = (ConvertTo-GsDateOnly ($Timestamp.Substring(0, [Math]::Min(10, $Timestamp.Length))))
@@ -159,8 +159,8 @@ function Set-GsExceptionStatus {
                     $evaluation.Status = 'accepted'
                     $evaluation.Message = ('Accepted risk until ' + $exception.expires + ' (owner: ' + $exception.owner + '): ' + $exception.reason + ' Observed result: ' + $evaluation.Message)
                     $state = 'applied'
-                    if ($expires -le $runDate.AddDays(30)) {
-                        $notes.Add("Exception for $id expires soon on $($exception.expires) (within 30 days).")
+                    if (($expires - $runDate).Days -le $ExceptionExpiryWarningDays) {
+                        $notes.Add("Exception for $id expires soon on $($exception.expires) (within $ExceptionExpiryWarningDays days).")
                     }
                 }
                 else {

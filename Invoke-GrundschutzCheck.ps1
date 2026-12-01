@@ -21,6 +21,8 @@ param(
     [string[]]$Format = @('All'),
     [string]$Timestamp,
     [string]$ExceptionPath,
+    [ValidateRange(0, [int]::MaxValue)]
+    [int]$ExceptionExpiryWarningDays = 30,
     [string]$BaselinePath,
     [switch]$FailOnRegression,
     [ValidateSet('critical', 'high', 'medium', 'low', 'informational')]
@@ -41,6 +43,7 @@ if ($PSBoundParameters.ContainsKey('EvidencePath')) { $params.EvidencePath = $Ev
 if ($PSBoundParameters.ContainsKey('OutputDirectory')) { $params.OutputDirectory = $OutputDirectory }
 if ($PSBoundParameters.ContainsKey('Timestamp')) { $params.Timestamp = $Timestamp }
 if ($PSBoundParameters.ContainsKey('ExceptionPath')) { $params.ExceptionPath = $ExceptionPath }
+if ($PSBoundParameters.ContainsKey('ExceptionExpiryWarningDays')) { $params.ExceptionExpiryWarningDays = $ExceptionExpiryWarningDays }
 if ($PSBoundParameters.ContainsKey('BaselinePath')) { $params.BaselinePath = $BaselinePath }
 if ($FailOnRegression -and -not $PSBoundParameters.ContainsKey('BaselinePath')) {
     throw '-FailOnRegression needs -BaselinePath.'
