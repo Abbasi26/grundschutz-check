@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `-ExceptionExpiryWarningDays` sets an inclusive warning window for current applied exceptions (default 30 days). Expiry warnings now appear in HTML, Markdown, and JSON without changing status, counts, or exit codes; very large thresholds cannot overflow the date calculation.
 - Reports now include catalog-defined "Grenzen eines Pass" in HTML, Markdown, and JSON without changing check results or CSV output.
 - `Test-GsCatalog` now rejects three broken references that used to surface only at run time: a `module.id` that is not in `modules` (empty module title in HTML/Markdown), a `source_id` that is not in `catalog.sources` (citation points at a missing source), and a registry evaluation on a hive other than `HKLM` (including nodes nested under `all_of`/`any_of`, which `Get-GsLocalEvidence` silently skips). The shipped catalog and the demo are unchanged.
 - Dependabot: weekly Python updates (uv ecosystem) for `requirements-ci.in` and the hash-pinned `requirements-ci.txt`. `requirements-ci.txt` is now compiled from `requirements-ci.in` so Dependabot can recompile it with hashes.

@@ -83,7 +83,7 @@ JSON (`examples/exceptions.example.json`):
 ```
 
 ```bash
-pwsh -NoProfile -File ./Invoke-GrundschutzCheck.ps1 -Demo -ExceptionPath examples/exceptions.example.json -OutputDirectory ./grundschutzcheck-out
+pwsh -NoProfile -File ./Invoke-GrundschutzCheck.ps1 -Demo -ExceptionPath examples/exceptions.example.json -ExceptionExpiryWarningDays 14 -Timestamp 2027-03-20T12:00:00Z -Format All -OutputDirectory ./grundschutzcheck-out
 ```
 
 CSV (`examples/exceptions.example.csv`), UTF-8 with a comma as delimiter and the header `check_id,reason,owner,expires,ticket`:
@@ -98,6 +98,7 @@ pwsh -NoProfile -File ./Invoke-GrundschutzCheck.ps1 -Demo -ExceptionPath example
 ```
 
 - A failing check with a current exception is reported as `accepted`, with reason, owner, expiry, and ticket in every report format. Accepted checks do not set exit code 1.
+- `-ExceptionExpiryWarningDays` sets the inclusive expiry-warning window for current applied exceptions and defaults to 30 days. HTML, Markdown, and JSON show the warning without changing status or exit codes. The example above uses a fixed date 11 days before `GS-W11-052` expires, so its 14-day warning is reproducible.
 - `check_id`, `reason`, `owner`, and `expires` (`yyyy-MM-dd`) are required. `ticket` may be empty. Unknown check ids and duplicates stop the run.
 - An expired exception does not hide anything: the check stays `fail` and the report says the exception expired.
 - An exception never hides an `error`, and an exception for a check that now passes is listed as no longer needed.

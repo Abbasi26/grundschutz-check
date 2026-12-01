@@ -560,6 +560,12 @@ function ConvertTo-GsMarkdownReport {
     $lines.Add($labels.HostFingerprint + '`' + $e.host_fingerprint_sha256 + '`')
     $lines.Add('- ' + $e.host_fingerprint_note)
     $lines.Add($labels.Platform + $e.platform.os_caption + ' / ' + $e.platform.os_version + ' / build ' + $e.platform.os_build)
+    foreach ($note in (ConvertTo-GsArray $e.notes)) {
+        if ([string]$e.mode -eq 'demo' -and $note -eq 'Demo mode used bundled fictional evidence. This report is not evidence about a real system.') {
+            continue
+        }
+        $lines.Add('- ' + (ConvertTo-GsMarkdownCell $note))
+    }
     $lines.Add('')
     $lines.Add($labels.Summary)
     $lines.Add('')

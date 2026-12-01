@@ -337,13 +337,124 @@ Describe 'Exception expiry warnings' {
         $late.summary.error | Should -Be $soon.summary.error
     }
 
+    It 'uses an inclusive custom threshold without changing accepted status or counts' {
+        $soonPath = Write-WarnJson 'custom-7.json' '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"2026-10-28"}]}'
+        $latePath = Write-WarnJson 'custom-8.json' '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"2026-10-29"}]}'
+        $soon = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:WarnWork 'custom-7') -Timestamp $script:Stamp -ExceptionPath $soonPath -ExceptionExpiryWarningDays 7 -Format Json
+        $late = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:WarnWork 'custom-8') -Timestamp $script:Stamp -ExceptionPath $latePath -ExceptionExpiryWarningDays 7 -Format Json
+        $soonRow = Get-Row $soon 'GS-W11-004'
+        $lateRow = Get-Row $late 'GS-W11-004'
+        $soonRow.status | Should -Be 'accepted'
+        $lateRow.status | Should -Be 'accepted'
+        $soonRow.exception.state | Should -Be 'applied'
+        $lateRow.exception.state | Should -Be 'applied'
+        $soonNotes = @($soon.evidence.notes) -join ' '
+        $lateNotes = @($late.evidence.notes) -join ' '
+        $soonNotes.Contains('Exception for GS-W11-004 expires soon on 2026-10-28 (within 7 days).') | Should -BeTrue
+        $lateNotes.Contains('expires soon') | Should -BeFalse
+        $late.summary.total | Should -Be $soon.summary.total
+        $late.summary.accepted | Should -Be $soon.summary.accepted
+        $late.summary.fail | Should -Be $soon.summary.fail
+        $late.summary.pass | Should -Be $soon.summary.pass
+        $late.summary.error | Should -Be $soon.summary.error
+    }
+
+    It 'uses zero as an inclusive expiry-day-only threshold for <Expires>' -TestCases @(
+        @{ Expires = '2026-10-21'; Warns = $true }
+        @{ Expires = '2026-10-22'; Warns = $false }
+    ) {
+        param($Expires, $Warns)
+        $path = Write-WarnJson "zero-$Expires.json" ('{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"' + $Expires + '"}]}')
+        $r = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:WarnWork "zero-$Expires") -Timestamp $script:Stamp -ExceptionPath $path -ExceptionExpiryWarningDays 0 -Format Json
+        (Get-Row $r 'GS-W11-004').status | Should -Be 'accepted'
+        $notes = @($r.evidence.notes) -join ' '
+        $notes.Contains('expires soon') | Should -Be $Warns
+        if ($Warns) {
+            $notes.Contains('within 0 days') | Should -BeTrue
+        }
+    }
+
+    It 'renders existing evidence notes in Markdown without repeating the demo notice' {
+        $path = Write-WarnJson 'markdown-notes.json' '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"2026-10-22"}]}'
+        $r = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:WarnWork 'markdown-notes') -Timestamp $script:Stamp -ExceptionPath $path -Format Markdown
+        $warning = 'Exception for GS-W11-004 expires soon on 2026-10-22 (within 30 days).'
+        $markdown = [System.IO.File]::ReadAllText($r.outputs.markdown)
+        ([regex]::Matches($markdown, [regex]::Escape($warning))).Count | Should -Be 1
+        $markdown.IndexOf($warning) | Should -BeGreaterThan $markdown.IndexOf('## Evidence')
+        $markdown.IndexOf($warning) | Should -BeLessThan $markdown.IndexOf('## Summary')
+        $demoNotice = '> Demo. These results were rendered from bundled fictional evidence. They are not an audit of a real computer.'
+        ([regex]::Matches($markdown, [regex]::Escape($demoNotice))).Count | Should -Be 1
+        $markdown.Contains('Demo mode used bundled fictional evidence.') | Should -BeFalse
+    }
+
+    It 'renders the deterministic example warning once in HTML, Markdown, and JSON' {
+        $r = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:WarnWork 'all-formats') -Timestamp '2027-03-20T12:00:00Z' -ExceptionPath $script:ExampleExceptions -ExceptionExpiryWarningDays 14 -Format All
+        $warning = 'Exception for GS-W11-052 expires soon on 2027-03-31 (within 14 days).'
+        (Get-Row $r 'GS-W11-052').status | Should -Be 'accepted'
+        $html = [System.IO.File]::ReadAllText($r.outputs.html)
+        $markdown = [System.IO.File]::ReadAllText($r.outputs.markdown)
+        $json = [System.IO.File]::ReadAllText($r.outputs.json) | ConvertFrom-Json
+        ([regex]::Matches($html, [regex]::Escape($warning))).Count | Should -Be 1
+        ([regex]::Matches($markdown, [regex]::Escape($warning))).Count | Should -Be 1
+        @($json.evidence.notes | Where-Object { $_ -eq $warning }).Count | Should -Be 1
+        $markdown.IndexOf($warning) | Should -BeGreaterThan $markdown.IndexOf('## Evidence')
+        $markdown.IndexOf($warning) | Should -BeLessThan $markdown.IndexOf('## Summary')
+        $demoNotice = '> Demo. These results were rendered from bundled fictional evidence. They are not an audit of a real computer.'
+        ([regex]::Matches($markdown, [regex]::Escape($demoNotice))).Count | Should -Be 1
+        $markdown.Contains('Demo mode used bundled fictional evidence.') | Should -BeFalse
+    }
+
+    It 'forwards the script threshold and leaves the exit code unchanged' {
+        $path = Write-WarnJson 'script-threshold.json' '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"2026-10-28"}]}'
+        $scriptPath = Join-Path $script:RepoRoot 'Invoke-GrundschutzCheck.ps1'
+        $pwshPath = (Get-Process -Id $PID).Path
+        $soonDir = Join-Path $script:WarnWork 'script-7'
+        $lateDir = Join-Path $script:WarnWork 'script-6'
+        & $pwshPath -NoProfile -File $scriptPath -Demo -OutputDirectory $soonDir -Timestamp $script:Stamp -ExceptionPath $path -ExceptionExpiryWarningDays 7 -Format Json | Out-Null
+        $soonExit = $LASTEXITCODE
+        & $pwshPath -NoProfile -File $scriptPath -Demo -OutputDirectory $lateDir -Timestamp $script:Stamp -ExceptionPath $path -ExceptionExpiryWarningDays 6 -Format Json | Out-Null
+        $lateExit = $LASTEXITCODE
+        $soon = [System.IO.File]::ReadAllText((Join-Path $soonDir 'grundschutzcheck-report.json')) | ConvertFrom-Json
+        $late = [System.IO.File]::ReadAllText((Join-Path $lateDir 'grundschutzcheck-report.json')) | ConvertFrom-Json
+        $soonNotes = @($soon.evidence.notes) -join ' '
+        $lateNotes = @($late.evidence.notes) -join ' '
+        $soonNotes.Contains('Exception for GS-W11-004 expires soon on 2026-10-28 (within 7 days).') | Should -BeTrue
+        $lateNotes.Contains('expires soon') | Should -BeFalse
+        (Get-Row $soon 'GS-W11-004').status | Should -Be 'accepted'
+        (Get-Row $late 'GS-W11-004').status | Should -Be 'accepted'
+        $late.summary.accepted | Should -Be $soon.summary.accepted
+        $late.summary.fail | Should -Be $soon.summary.fail
+        $soonExit | Should -Be 1
+        $lateExit | Should -Be $soonExit
+    }
+
+    It 'handles the maximum integer threshold without a date overflow' {
+        $path = Write-WarnJson 'maximum-threshold.json' '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"2026-10-22"}]}'
+        $r = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:WarnWork 'maximum-threshold') -Timestamp $script:Stamp -ExceptionPath $path -ExceptionExpiryWarningDays ([int]::MaxValue) -Format Json
+        $row = Get-Row $r 'GS-W11-004'
+        $row.status | Should -Be 'accepted'
+        $row.exception.state | Should -Be 'applied'
+        $notes = @($r.evidence.notes) -join ' '
+        $notes.Contains('Exception for GS-W11-004 expires soon on 2026-10-22 (within 2147483647 days).') | Should -BeTrue
+    }
+
+    It 'rejects a negative threshold before writing a report' {
+        $out = Join-Path $script:WarnWork 'negative-threshold'
+        $err = $null
+        try { Invoke-GrundschutzCheck -Demo -OutputDirectory $out -Timestamp $script:Stamp -ExceptionExpiryWarningDays -1 -Format Json } catch { $err = $_ }
+        $err.Exception.GetType().FullName | Should -Be 'System.Management.Automation.ParameterBindingValidationException'
+        Test-Path -LiteralPath $out | Should -BeFalse
+    }
+
     It 'keeps only the existing message for an already expired exception' {
-        $row = Get-Row $script:WithEx 'GS-W11-008'
+        $path = Write-WarnJson 'expired.json' '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"2026-10-20"}]}'
+        $r = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:WarnWork 'expired') -Timestamp $script:Stamp -ExceptionPath $path -Format Json
+        $row = Get-Row $r 'GS-W11-004'
         $row.status | Should -Be 'fail'
         $row.exception.state | Should -Be 'expired'
-        $notes = @($script:WithEx.evidence.notes) -join ' '
-        $notes | Should -Match 'GS-W11-008 expired'
-        $notes | Should -Not -Match 'GS-W11-008 expires soon'
+        $notes = @($r.evidence.notes) -join ' '
+        $notes | Should -Match 'GS-W11-004 expired on 2026-10-20'
+        $notes | Should -Not -Match 'GS-W11-004 expires soon'
     }
 
     It 'does not warn for a passing check even if its exception expires soon' {
