@@ -11,4 +11,3 @@ examples/ansible/collected/
 .tmp/
 test-results/
 playwright-report/
-.oc-tmp/
