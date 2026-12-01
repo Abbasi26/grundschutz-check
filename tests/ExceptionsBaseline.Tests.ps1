@@ -1,7 +1,7 @@
 BeforeAll {
     $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
     Import-Module (Join-Path $script:RepoRoot 'GrundschutzCheck.psd1') -Force
-    $script:Work = Join-Path $script:RepoRoot ('.oc-tmp/gsc-v02-' + [guid]::NewGuid().ToString('n'))
+    $script:Work = Join-Path $script:RepoRoot ('.tmp/gsc-v02-' + [guid]::NewGuid().ToString('n'))
     New-Item -ItemType Directory -Path $script:Work -Force | Out-Null
     $script:ExampleExceptions = Join-Path $script:RepoRoot 'examples/exceptions.example.json'
     $script:ExampleExceptionsCsv = Join-Path $script:RepoRoot 'examples/exceptions.example.csv'
@@ -285,7 +285,7 @@ Describe 'Script exit codes with -FailOnSeverity' {
 
 Describe 'Exception expiry warnings' {
     BeforeAll {
-        $script:WarnWork = Join-Path $script:RepoRoot '.oc-tmp/pester-exception-expiry'
+        $script:WarnWork = Join-Path $script:RepoRoot '.tmp/pester-exception-expiry'
         if (Test-Path -LiteralPath $script:WarnWork) { Remove-Item -LiteralPath $script:WarnWork -Recurse -Force }
         New-Item -ItemType Directory -Path $script:WarnWork | Out-Null
         function script:Write-WarnJson {

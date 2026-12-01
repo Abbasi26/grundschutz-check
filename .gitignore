@@ -9,3 +9,5 @@ uploads/
 agent-tools/
 examples/ansible/collected/
 .tmp/
+test-results/
+playwright-report/
