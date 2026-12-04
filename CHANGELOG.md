@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Removed internal restore notes and the original agent task prompt (`RESTORE_REPORT.md`, `SPEC.md`) from the repository root.
 - Relative path parameters now resolve against the current PowerShell location, including report output, exceptions, baselines, catalogs, and demo evidence.
 - `-ExceptionExpiryWarningDays` sets an inclusive warning window for current applied exceptions (default 30 days). Expiry warnings now appear in HTML, Markdown, and JSON without changing status, counts, or exit codes; very large thresholds cannot overflow the date calculation.
 - Reports now include catalog-defined "Grenzen eines Pass" in HTML, Markdown, and JSON without changing check results or CSV output.
