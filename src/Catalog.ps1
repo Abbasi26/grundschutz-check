@@ -1,5 +1,13 @@
 Set-StrictMode -Version 1.0
 
+function Resolve-GsFileSystemPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        return $Path
+    }
+    return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+}
+
 function ConvertTo-GsArray {
     param($Value)
     if ($null -eq $Value) {
@@ -55,6 +63,7 @@ function Get-GsCatalog {
     param(
         [string]$Path
     )
+    $Path = Resolve-GsFileSystemPath -Path $Path
     if ([string]::IsNullOrWhiteSpace($Path)) {
         $Path = Join-Path $script:GsModuleRoot 'catalog/windows11-client.json'
     }

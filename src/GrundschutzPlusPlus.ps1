@@ -92,6 +92,8 @@ function Import-GsGrundschutzPlusPlus {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$Path)
 
+    $Path = Resolve-GsFileSystemPath -Path $Path
+
     $document = Read-GsJsonFile -Path $Path
     $catalog = Get-GsProperty $document 'catalog'
     if ($null -eq $catalog) {

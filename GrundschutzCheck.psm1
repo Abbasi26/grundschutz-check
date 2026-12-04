@@ -39,6 +39,12 @@ function Invoke-GrundschutzCheck {
         [string]$Language = 'en'
     )
 
+    $CatalogPath = Resolve-GsFileSystemPath -Path $CatalogPath
+    $EvidencePath = Resolve-GsFileSystemPath -Path $EvidencePath
+    $OutputDirectory = Resolve-GsFileSystemPath -Path $OutputDirectory
+    $ExceptionPath = Resolve-GsFileSystemPath -Path $ExceptionPath
+    $BaselinePath = Resolve-GsFileSystemPath -Path $BaselinePath
+
     $catalog = Get-GsCatalog -Path $CatalogPath
     $problems = @(Test-GsCatalog -Catalog $catalog)
     if ($problems.Count -gt 0) {
