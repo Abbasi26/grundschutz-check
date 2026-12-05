@@ -7,6 +7,7 @@
     Exit 0: every check passed (accepted risks count as passed for the exit code).
     Exit 1: at least one check failed. Exit 2: at least one check errored.
     With -BaselinePath and -FailOnRegression, exit 1 only when a check newly fails compared with the baseline.
+    With -RequireSameHostBaseline, return exit 2 if the baseline host cannot be matched.
     With -FailOnSeverity, only failures at that catalog severity or above count for exit 1
     (order: critical, high, medium, low, informational). Combined with -FailOnRegression it filters
     the newly failing checks. Errors still exit 2. The reports are unchanged.
@@ -25,6 +26,7 @@ param(
     [int]$ExceptionExpiryWarningDays = 30,
     [string]$BaselinePath,
     [switch]$FailOnRegression,
+    [switch]$RequireSameHostBaseline,
     [ValidateSet('critical', 'high', 'medium', 'low', 'informational')]
     [string]$FailOnSeverity,
     [ValidateSet('en', 'de')]
@@ -45,8 +47,9 @@ if ($PSBoundParameters.ContainsKey('Timestamp')) { $params.Timestamp = $Timestam
 if ($PSBoundParameters.ContainsKey('ExceptionPath')) { $params.ExceptionPath = $ExceptionPath }
 if ($PSBoundParameters.ContainsKey('ExceptionExpiryWarningDays')) { $params.ExceptionExpiryWarningDays = $ExceptionExpiryWarningDays }
 if ($PSBoundParameters.ContainsKey('BaselinePath')) { $params.BaselinePath = $BaselinePath }
-if ($FailOnRegression -and -not $PSBoundParameters.ContainsKey('BaselinePath')) {
-    throw '-FailOnRegression needs -BaselinePath.'
+if ([string]::IsNullOrWhiteSpace($BaselinePath)) {
+    if ($FailOnRegression) { throw '-FailOnRegression needs -BaselinePath.' }
+    if ($RequireSameHostBaseline) { throw '-RequireSameHostBaseline needs -BaselinePath.' }
 }
 
 $result = Invoke-GrundschutzCheck @params
@@ -74,10 +77,14 @@ function Test-GsCountsForExit {
     if (-not $FailOnSeverity) { return $true }
     $rank = [array]::IndexOf($severityOrder, ([string]$Row.severity).ToLowerInvariant())
     if ($rank -lt 0) { return $true }  # unknown severity: do not hide a failure
-    return $rank -le [array]::IndexOf($severityOrder, $FailOnSeverity)
+    return $rank -le [array]::IndexOf($severityOrder, $FailOnSeverity.ToLowerInvariant())
 }
 
 if ($summary.error -gt 0) { exit 2 }
+if ($RequireSameHostBaseline -and ($null -eq $comparison -or $comparison.Value.same_host -ne $true)) {
+    Write-Warning 'The baseline host fingerprint differs or is missing. This run cannot be compared safely for the exit gate.'
+    exit 2
+}
 if ($FailOnRegression) {
     if (@(@($result.comparison.newly_failing) | Where-Object { $null -ne $_ -and (Test-GsCountsForExit $_) }).Count -gt 0) { exit 1 }
     exit 0

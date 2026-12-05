@@ -115,6 +115,11 @@ The reports get a "Changes since baseline" section: newly failing, fixed, still 
 
 `-FailOnSeverity critical|high|medium|low|informational` limits exit code 1 to failures at that catalog severity or above, for example `-FailOnSeverity high` to let medium and low failures through a pipeline. Accepted risks do not count. Together with `-FailOnRegression` it filters the newly failing checks. Errors still exit 2, and the reports list every result as before.
 
+Use `-RequireSameHostBaseline` with `-BaselinePath` to make the gate exit 2 if
+the earlier report is from another host or lacks a fingerprint. The comparison
+report is still written. Without the switch, the existing cross-host warning and
+exit behavior are unchanged.
+
 ## Permissions
 
 Live collection is read-only and stays on the machine that runs it. There is no telemetry.
