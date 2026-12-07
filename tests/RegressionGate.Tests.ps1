@@ -36,3 +36,13 @@ Describe 'GrundschutzCheck CLI regression gate' {
         $LASTEXITCODE | Should -Be 1
     }
 }
+
+Describe 'GrundschutzCheck CLI parameter compatibility' {
+    It 'keeps the existing script parameter order before the new switch' {
+        $tokens = $null
+        $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:entry, [ref]$tokens, [ref]$errors)
+        @($errors).Count | Should -Be 0
+        ($ast.ParamBlock.Parameters.Name.VariablePath.UserPath -join ',') | Should -Be 'Demo,CatalogPath,EvidencePath,OutputDirectory,Format,Timestamp,ExceptionPath,ExceptionExpiryWarningDays,BaselinePath,FailOnRegression,FailOnSeverity,Language,PassThru,RequireSameHostBaseline'
+    }
+}

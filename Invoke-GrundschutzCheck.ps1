@@ -26,12 +26,12 @@ param(
     [int]$ExceptionExpiryWarningDays = 30,
     [string]$BaselinePath,
     [switch]$FailOnRegression,
-    [switch]$RequireSameHostBaseline,
     [ValidateSet('critical', 'high', 'medium', 'low', 'informational')]
     [string]$FailOnSeverity,
     [ValidateSet('en', 'de')]
     [string]$Language = 'en',
-    [switch]$PassThru
+    [switch]$PassThru,
+    [switch]$RequireSameHostBaseline
 )
 
 $ErrorActionPreference = 'Stop'
