@@ -27,6 +27,8 @@ VERIFIED_GSPP = {
 UNVERIFIED_GSPP = {"BER.6.4", "BER.6.5"}
 # DISA Windows 11 STIG V2R11, checked one by one against the published XCCDF.
 VERIFIED_STIG = {
+    "GS-W11-003": {("WN11-AC-000030", "V-253302", "SV-253302r1051043_rule")},
+    "GS-W11-031": {("WN11-SO-000150", "V-253454", "SV-253454r1268233_rule")},
     "GS-W11-001": {("WN11-AC-000020", "V-253300", "SV-253300r1256653_rule")},
     "GS-W11-006": {("WN11-SO-000010", "V-253433", "SV-253433r958504_rule")},
     "GS-W11-023": {

@@ -1,52 +1,112 @@
-"""Re-check the STIG ids in tools/build_catalog.py against a downloaded DISA XCCDF file.
-
-The STIG itself is not part of this repository. Download the Windows 11 STIG ZIP from
-https://www.cyber.mil/stigs/downloads/ and pass the extracted *-xccdf.xml file.
-The script only reads the file. It compares version, release, group id, rule id,
-STIG id and rule title for every entry in STIG_RULES.
-"""
-
+"""Verify the shipped catalog's STIG citations against a local DISA ZIP or XCCDF."""
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
-from pathlib import Path
+import zipfile
+from pathlib import Path, PurePosixPath
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+DEFAULT_CATALOG = Path(__file__).resolve().parents[1] / "catalog" / "windows11-client.json"
+MAX_XML_BYTES = 16 * 1024 * 1024
+MANUAL_XML = re.compile(r"U_MS_Windows_11_STIG_V\d+R\d+_Manual-xccdf\.xml", re.I)
+NAMESPACES = ("http://checklists.nist.gov/xccdf/1.1", "http://checklists.nist.gov/xccdf/1.2")
 
-import build_catalog
 
-NS = {"x": "http://checklists.nist.gov/xccdf/1.1"}
-EXPECTED_VERSION = "V2R11"
+class NoDoctype(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        raise ValueError("XCCDF must not contain a DOCTYPE declaration")
+
+
+def xml_bytes(path: Path) -> bytes:
+    if path.suffix.casefold() == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            members = [
+                m for m in archive.infolist()
+                if not m.is_dir() and MANUAL_XML.fullmatch(PurePosixPath(m.filename).name)
+            ]
+            if len(members) != 1:
+                raise ValueError("ZIP must contain exactly one Windows 11 manual STIG XCCDF file")
+            member = members[0]
+            if member.file_size > MAX_XML_BYTES:
+                raise ValueError("XCCDF exceeds the 16 MiB size limit")
+            with archive.open(member) as stream:
+                content = stream.read(MAX_XML_BYTES + 1)
+    else:
+        with path.open("rb") as stream:
+            content = stream.read(MAX_XML_BYTES + 1)
+    if len(content) > MAX_XML_BYTES:
+        raise ValueError("XCCDF exceeds the 16 MiB size limit")
+    return content
 
 
 def read_benchmark(path: Path) -> tuple[str, dict]:
-    root = ET.parse(path).getroot()
-    version = (root.findtext("x:version", default="", namespaces=NS) or "").strip()
-    release_info = root.findtext("x:plain-text[@id='release-info']", default="", namespaces=NS) or ""
-    match = re.search(r"Release:\s*(\d+)", release_info)
-    label = f"V{version}R{match.group(1)}" if version and match else ""
+    root = ET.fromstring(xml_bytes(path), ET.XMLParser(target=NoDoctype()))
+    namespace = next((ns for ns in NAMESPACES if root.tag == f"{{{ns}}}Benchmark"), None)
+    if not namespace or root.get("id") != "Microsoft_Windows_11_STIG":
+        raise ValueError("expected a Microsoft Windows 11 STIG XCCDF benchmark")
+    ns = {"x": namespace}
+    version = root.findtext("x:version", default="", namespaces=ns).strip()
+    release = root.findtext("x:plain-text[@id='release-info']", default="", namespaces=ns)
+    match = re.search(r"Release:\s*(\d+)", release)
+    label = f"V{version}R{match.group(1)}" if version.isascii() and version.isdigit() and match else ""
     rules = {}
-    for group in root.findall("x:Group", NS):
-        rule = group.find("x:Rule", NS)
-        if rule is None:
-            continue
-        stig_id = (rule.findtext("x:version", default="", namespaces=NS) or "").strip()
-        rules[stig_id] = (
-            group.get("id", ""),
-            rule.get("id", ""),
-            (rule.findtext("x:title", default="", namespaces=NS) or "").strip(),
-        )
+    for group in root.findall(".//x:Group", ns):
+        for rule in group.findall("x:Rule", ns):
+            stig_id = rule.findtext("x:version", default="", namespaces=ns).strip()
+            if not stig_id.startswith("WN11-"):
+                continue
+            if stig_id in rules:
+                raise ValueError(f"duplicate rule {stig_id} in benchmark")
+            rules[stig_id] = (
+                group.get("id", ""), rule.get("id", ""),
+                rule.findtext("x:title", default="", namespaces=ns).strip(),
+            )
     return label, rules
 
 
-def compare(label: str, rules: dict) -> list[str]:
+def catalog_references(path: Path) -> tuple[str, dict]:
+    document = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        sources = {}
+        for source in document["catalog"]["sources"]:
+            source_id = source["id"]
+            if source_id in sources:
+                raise ValueError(f"duplicate catalog source {source_id}")
+            sources[source_id] = source
+        versions = set()
+        expected = {}
+        for check in document["checks"]:
+            for ref in check["references"]:
+                if ref["framework"] != "disa-stig":
+                    continue
+                source = sources[ref["source_id"]]
+                version = source["version"]
+                if not isinstance(version, str) or not re.fullmatch(r"V\d+R\d+", version):
+                    raise ValueError("STIG source version must have the form V2R11")
+                versions.add(version)
+                ref_id = ref["requirement_id"]
+                citation = (ref["group_id"], ref["rule_id"], ref["title"])
+                if (not isinstance(ref_id, str) or not re.fullmatch(r"WN11-[A-Z0-9]+-[0-9]{6}", ref_id)
+                        or not all(isinstance(part, str) and part.strip() for part in citation)):
+                    raise ValueError("catalog contains an invalid Windows 11 STIG citation")
+                if ref_id in expected and expected[ref_id] != citation:
+                    raise ValueError(f"conflicting catalog citations for {ref_id}")
+                expected[ref_id] = citation
+    except (KeyError, TypeError) as error:
+        raise ValueError("catalog is missing required STIG citation data or a cited source") from error
+    if not expected or len(versions) != 1:
+        raise ValueError("catalog must cite exactly one Windows 11 STIG release")
+    return versions.pop(), expected
+
+
+def compare(label: str, rules: dict, expected_label: str, expected_rules: dict) -> list[str]:
     problems = []
-    if label != EXPECTED_VERSION:
-        problems.append(f"benchmark is {label or 'unknown'}, catalog cites {EXPECTED_VERSION}")
-    for stig_id, expected in sorted(build_catalog.STIG_RULES.items()):
+    if label != expected_label:
+        problems.append(f"benchmark is {label or 'unknown'}, catalog cites {expected_label}")
+    for stig_id, expected in sorted(expected_rules.items()):
         actual = rules.get(stig_id)
         if actual is None:
             problems.append(f"{stig_id} is not in the benchmark")
@@ -56,16 +116,22 @@ def compare(label: str, rules: dict) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("xccdf", type=Path, help="Path to U_MS_Windows_11_STIG_*_Manual-xccdf.xml")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("xccdf", type=Path, help="Local Windows 11 STIG ZIP or extracted manual XCCDF XML")
+    parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="Catalog JSON to verify")
     args = parser.parse_args(argv)
-    label, rules = read_benchmark(args.xccdf)
-    problems = compare(label, rules)
+    try:
+        expected_label, expected_rules = catalog_references(args.catalog)
+        label, rules = read_benchmark(args.xccdf)
+    except (OSError, ValueError, ET.ParseError, zipfile.BadZipFile, RuntimeError) as error:
+        print(f"Unable to verify STIG references: {error}", file=sys.stderr)
+        return 2
+    problems = compare(label, rules, expected_label, expected_rules)
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:
         return 1
-    print(f"{len(build_catalog.STIG_RULES)} STIG references match {label}")
+    print(f"{len(expected_rules)} STIG references match {label} (identifiers and titles only)")
     return 0
 
 

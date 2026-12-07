@@ -209,6 +209,16 @@
           "mapping": "verified",
           "source_id": "bsi-hilfsmittel-windows-client-1.0",
           "note": "Requirement from the IT-Grundschutz-Kompendium, Edition 2023. The setting value is taken from the BSI Hilfsmittel for Windows clients, version 1.0 (20 February 2025)."
+        },
+        {
+          "framework": "disa-stig",
+          "requirement_id": "WN11-AC-000030",
+          "title": "The minimum password age must be configured to at least 1 day.",
+          "mapping": "verified",
+          "source_id": "disa-stig-windows-11-v2r11",
+          "note": "Same local password policy: MinimumPasswordAge must be at least one day. Domain account policy is not evaluated.",
+          "group_id": "V-253302",
+          "rule_id": "SV-253302r1051043_rule"
         }
       ],
       "rationale": "The Hilfsmittel sets Minimum password age to 1 day so a user cannot cycle the history in one sitting. The concrete value is carried over from the Windows 10 Hilfsmittel (from Windows 10 version 21H2). BSI has not published a Windows 11 settings matrix. SYS.2.2.3 Edition 2023 applies to Windows 10 and Windows 11.",
@@ -1554,6 +1564,16 @@
           "mapping": "verified",
           "source_id": "bsi-hilfsmittel-windows-client-1.0",
           "note": "Requirement from the IT-Grundschutz-Kompendium, Edition 2023. The setting value is taken from the BSI Hilfsmittel for Windows clients, version 1.0 (20 February 2025)."
+        },
+        {
+          "framework": "disa-stig",
+          "requirement_id": "WN11-SO-000150",
+          "title": "Anonymous enumeration of shares must be restricted.",
+          "mapping": "verified",
+          "source_id": "disa-stig-windows-11-v2r11",
+          "note": "Same registry value: Lsa RestrictAnonymous = 1. This citation does not cover the separately checked RestrictAnonymousSAM value in WN11-SO-000145.",
+          "group_id": "V-253454",
+          "rule_id": "SV-253454r1268233_rule"
         }
       ],
       "rationale": "The Hilfsmittel enables Network access: Do not allow anonymous enumeration of SAM accounts and shares. The default allows it. RestrictAnonymous = 1. The concrete value is carried over from the Windows 10 Hilfsmittel (from Windows 10 version 21H2). BSI has not published a Windows 11 settings matrix. SYS.2.2.3 Edition 2023 applies to Windows 10 and Windows 11.",

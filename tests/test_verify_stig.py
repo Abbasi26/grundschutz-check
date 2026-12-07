@@ -1,9 +1,11 @@
 """Offline tests for tools/verify_stig.py with an ids-only XCCDF fixture."""
 
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -13,8 +15,8 @@ TOOL = ROOT / "tools" / "verify_stig.py"
 FIXTURE = ROOT / "tests" / "fixtures" / "stig-windows11-subset-xccdf.xml"
 
 
-def run(path: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(TOOL), str(path)], check=False, capture_output=True, text=True, cwd=ROOT)
+def run(path: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(TOOL), str(path), *args], check=False, capture_output=True, text=True, cwd=ROOT)
 
 
 @pytest.fixture(scope="module")
@@ -59,3 +61,63 @@ def test_missing_rule_is_reported(scratch_dir):
     result = run(scratch(scratch_dir, "missing.xml", "\n".join(lines) + "\n"))
     assert result.returncode == 1
     assert "WN11-CC-000326 is not in the benchmark" in result.stderr
+
+def test_reads_manual_xml_directly_from_zip(scratch_dir):
+    archive = scratch_dir / "official-layout.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
+        output.writestr("nested/U_MS_Windows_11_STIG_V2R11_Manual-xccdf.xml", FIXTURE.read_bytes())
+        output.writestr("unrelated.xml", "<unrelated/>")
+    result = run(archive)
+    assert result.returncode == 0, result.stderr
+    assert "identifiers and titles only" in result.stdout
+
+
+def test_rejects_ambiguous_zip(scratch_dir):
+    archive = scratch_dir / "ambiguous.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        for directory in ("first", "second"):
+            output.writestr(f"{directory}/U_MS_Windows_11_STIG_V2R11_Manual-xccdf.xml", FIXTURE.read_bytes())
+    result = run(archive)
+    assert result.returncode == 2
+    assert "exactly one" in result.stderr
+
+
+def test_citations_checked_from_selected_catalog(scratch_dir):
+    original = ROOT / "catalog" / "windows11-client.json"
+    document = json.loads(original.read_text(encoding="utf-8"))
+    citation = next(ref for check in document["checks"] for ref in check["references"]
+                    if ref["framework"] == "disa-stig")
+    citation["title"] += " Changed title."
+    result = run(FIXTURE, "--catalog", str(scratch(scratch_dir, "changed-catalog.json", json.dumps(document))))
+    assert result.returncode == 1
+    assert f"{citation['requirement_id']} differs" in result.stderr
+
+
+@pytest.mark.parametrize("kind", ["benchmark", "duplicate", "doctype"])
+def test_rejects_invalid_benchmark(scratch_dir, kind):
+    fixture = FIXTURE.read_text(encoding="utf-8")
+    if kind == "benchmark":
+        fixture = fixture.replace('id="Microsoft_Windows_11_STIG"', 'id="Other_Benchmark"')
+    elif kind == "duplicate":
+        group = next(line for line in fixture.splitlines() if "<Group" in line)
+        fixture = fixture.replace("</Benchmark>", group + "\n</Benchmark>")
+    else:
+        fixture = fixture.replace("<Benchmark", "<!DOCTYPE Benchmark>\n<Benchmark", 1)
+    result = run(scratch(scratch_dir, kind + ".xml", fixture))
+    assert result.returncode == 2
+    assert "Unable to verify" in result.stderr
+    assert "Traceback" not in result.stderr
+
+def test_new_references_keep_defensive_check_values_and_bsi_primary():
+    catalog = json.loads((ROOT / "catalog" / "windows11-client.json").read_text(encoding="utf-8"))
+    by_id = {check["id"]: check for check in catalog["checks"]}
+    password, shares = by_id["GS-W11-003"], by_id["GS-W11-031"]
+    assert password["evaluation"]["key"] == "MinimumPasswordAge"
+    assert password["evaluation"]["operator"] == "greater_or_equal"
+    assert password["evaluation"]["expected"] == 1
+    assert shares["evaluation"]["name"] == "RestrictAnonymous"
+    assert shares["evaluation"]["operator"] == "equals"
+    assert shares["evaluation"]["expected"] == 1
+    for check, citations in ((password, ["WN11-AC-000030"]), (shares, ["WN11-SO-000150"])):
+        assert check["references"][0]["framework"] != "disa-stig"
+        assert [ref["requirement_id"] for ref in check["references"] if ref["framework"] == "disa-stig"] == citations

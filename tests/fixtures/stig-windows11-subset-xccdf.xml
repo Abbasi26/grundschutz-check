@@ -14,4 +14,6 @@
   <Group id="V-253433"><Rule id="SV-253433r958504_rule"><version>WN11-SO-000010</version><title>The built-in guest account must be disabled.</title></Rule></Group>
   <Group id="V-253449"><Rule id="SV-253449r958908_rule"><version>WN11-SO-000100</version><title>The Windows SMB client must be configured to always perform SMB packet signing.</title></Rule></Group>
   <Group id="V-253451"><Rule id="SV-253451r958908_rule"><version>WN11-SO-000120</version><title>The Windows SMB server must be configured to always perform SMB packet signing.</title></Rule></Group>
+  <Group id="V-253302"><Rule id="SV-253302r1051043_rule"><version>WN11-AC-000030</version><title>The minimum password age must be configured to at least 1 day.</title></Rule></Group>
+  <Group id="V-253454"><Rule id="SV-253454r1268233_rule"><version>WN11-SO-000150</version><title>Anonymous enumeration of shares must be restricted.</title></Rule></Group>
 </Benchmark>

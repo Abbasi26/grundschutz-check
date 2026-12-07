@@ -82,6 +82,8 @@ Describe 'Windows 11 catalog' {
         InModuleScope GrundschutzCheck {
             $expected = @(
                 'GS-W11-001|WN11-AC-000020|V-253300|SV-253300r1256653_rule'
+                'GS-W11-003|WN11-AC-000030|V-253302|SV-253302r1051043_rule'
+                'GS-W11-031|WN11-SO-000150|V-253454|SV-253454r1268233_rule'
                 'GS-W11-006|WN11-SO-000010|V-253433|SV-253433r958504_rule'
                 'GS-W11-023|WN11-CC-000020|V-253353|SV-253353r1268251_rule'
                 'GS-W11-023|WN11-CC-000025|V-253354|SV-253354r1268251_rule'
