@@ -238,6 +238,8 @@ AUD_OV = {"Logon": "Success"}
 # tools/verify_stig.py re-checks ids and titles against a downloaded XCCDF file.
 # STIG id -> (group id, rule id, rule title)
 STIG_RULES = {
+    "WN11-SO-000150": ("V-253454", "SV-253454r1268233_rule", "Anonymous enumeration of shares must be restricted."),
+    "WN11-AC-000030": ("V-253302", "SV-253302r1051043_rule", "The minimum password age must be configured to at least 1 day."),
     "WN11-AC-000020": ("V-253300", "SV-253300r1256653_rule", "The password history must be configured to 24 passwords remembered."),
     "WN11-SO-000010": ("V-253433", "SV-253433r958504_rule", "The built-in guest account must be disabled."),
     "WN11-CC-000020": ("V-253353", "SV-253353r1268251_rule", "IPv6 source routing must be configured to highest protection."),
@@ -260,6 +262,8 @@ _AUDIT_NOTE = (
 # Compared but left out on purpose (see docs/catalog-schema.md):
 # GS-W11-022, GS-W11-028, GS-W11-046, GS-W11-058, GS-W11-062.
 STIG_MAP = {
+    "GS-W11-031": [("WN11-SO-000150", "Same registry value: Lsa RestrictAnonymous = 1. This citation does not cover the separately checked RestrictAnonymousSAM value in WN11-SO-000145.")],
+    "GS-W11-003": [("WN11-AC-000030", "Same local password policy: MinimumPasswordAge must be at least one day. Domain account policy is not evaluated.")],
     "GS-W11-001": [("WN11-AC-000020", "STIG finding below 24 remembered passwords. The check requires exactly 24.")],
     "GS-W11-006": [("WN11-SO-000010", "Same setting: Accounts: Guest account status = Disabled (EnableGuestAccount = 0).")],
     "GS-W11-023": [

@@ -67,15 +67,17 @@ The schema version is `0.1.0`. The catalog version is independent and is `0.1.0`
 
 `disa-stig` references cite the DISA Microsoft Windows 11 STIG. `requirement_id` is the STIG id (`WN11-…`), `title` is the rule title, and `source_id` points to the source entry that holds the STIG version (`V2R11`) and the download URL. They are never the primary reference, so the summary column still shows the BSI citation. The STIG is not bundled. Only ids and rule titles are stored.
 
-A STIG reference is added only after the XCCDF rule was read and compared: same setting, and every value the check accepts also passes the STIG rule. The current subset covers 8 checks and 11 rules from V2R11:
+A STIG reference is added only after the XCCDF rule was read and compared: same setting, and every value the check accepts also passes the STIG rule. The current subset covers 10 checks and 13 rules from V2R11:
 
 | Check | STIG ids |
 | --- | --- |
 | `GS-W11-001` | `WN11-AC-000020` |
+| `GS-W11-003` | `WN11-AC-000030` |
 | `GS-W11-006` | `WN11-SO-000010` |
 | `GS-W11-023` | `WN11-CC-000020`, `WN11-CC-000025` |
 | `GS-W11-024` | `WN11-SO-000100` |
 | `GS-W11-025` | `WN11-SO-000120` |
+| `GS-W11-031` | `WN11-SO-000150` (shares only; no `RestrictAnonymousSAM` claim) |
 | `GS-W11-041` | `WN11-CC-000326` |
 | `GS-W11-060` | `WN11-AU-000070`, `WN11-AU-000075` |
 | `GS-W11-061` | `WN11-AU-000005`, `WN11-AU-000010` |
@@ -88,7 +90,7 @@ Compared and left without a STIG reference for now:
 - `GS-W11-058` PowerShell 2.0: the check reads only `MicrosoftWindowsPowerShellV2Root`, `WN11-00-000155` also looks at `MicrosoftWindowsPowerShellV2`.
 - `GS-W11-062` WinRM: the check passes when the value is absent, the STIG treats a missing value as a finding.
 
-To re-check the ids after a new STIG release, download the ZIP from https://www.cyber.mil/stigs/downloads/, extract it, and run `python3 tools/verify_stig.py <path>/U_MS_Windows_11_STIG_V2R11_Manual-xccdf.xml`. It reports a different release, a changed rule revision, a changed title, or a missing rule. It does not judge whether values still match. That stays a manual review.
+To re-check the ids after a new STIG release, download the ZIP from [DISA](https://www.cyber.mil/stigs/downloads/) and run `python3 tools/verify_stig.py U_MS_Windows_11_V2R11_STIG.zip`. You can also pass the extracted manual XCCDF XML directly. In either case the tool reads the input locally and checks the published catalog JSON against the cited source version, STIG ids, group ids, rule revisions and titles. Use `--catalog PATH` to check a different catalog that cites a single Windows 11 STIG release. Exit code 1 means mismatched citations; code 2 means invalid or unreadable input. This does not verify equivalent settings or recommended values, which still require manual review.
 
 Known unverified citations in v0.1:
 
