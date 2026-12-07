@@ -89,7 +89,7 @@ def catalog_references(path: Path) -> tuple[str, dict]:
                 versions.add(version)
                 ref_id = ref["requirement_id"]
                 citation = (ref["group_id"], ref["rule_id"], ref["title"])
-                if (not isinstance(ref_id, str) or not re.fullmatch(r"WN11-[A-Z]+-\d+", ref_id)
+                if (not isinstance(ref_id, str) or not re.fullmatch(r"WN11-[A-Z0-9]+-[0-9]{6}", ref_id)
                         or not all(isinstance(part, str) and part.strip() for part in citation)):
                     raise ValueError("catalog contains an invalid Windows 11 STIG citation")
                 if ref_id in expected and expected[ref_id] != citation:
