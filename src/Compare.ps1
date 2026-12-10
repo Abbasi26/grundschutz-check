@@ -30,7 +30,7 @@ function Compare-GsReport {
     if ($before.Count -eq 0) {
         throw 'Baseline report has no results. Use a grundschutzcheck-report.json from an earlier run.'
     }
-    $newlyFailing = @(); $fixed = @(); $stillFailing = @(); $added = @(); $changed = @()
+    $newlyFailing = @(); $fixed = @(); $stillFailing = @(); $notConfirmedFixed = @(); $added = @(); $changed = @()
     $seen = @{}
     foreach ($row in @($Document.results)) {
         $id = [string]$row.id
@@ -45,7 +45,8 @@ function Compare-GsReport {
         $wasFailing = Get-GsFailingStatus $was
         $isFailing = Get-GsFailingStatus $now
         if ($isFailing -and -not $wasFailing) { $newlyFailing += $entry }
-        elseif ($wasFailing -and -not $isFailing) { $fixed += $entry }
+        elseif ($wasFailing -and $now -eq 'pass') { $fixed += $entry }
+        elseif ($wasFailing -and -not $isFailing) { $notConfirmedFixed += $entry }
         elseif ($isFailing -and $wasFailing) { $stillFailing += $entry }
         elseif ($was -ne $now) { $changed += $entry }
     }
@@ -67,6 +68,7 @@ function Compare-GsReport {
         newly_failing              = $newlyFailing
         fixed                      = $fixed
         still_failing              = $stillFailing
+        not_confirmed_fixed        = $notConfirmedFixed
         other_changes              = $changed
         new_checks                 = $added
         removed_checks             = $removed

@@ -275,7 +275,7 @@ function Get-GsHtmlLabels {
             Pass = 'Bestanden'; Fail = 'Fehlgeschlagen'; Error = 'Fehler'; Checks = 'Prüfungen'; Accepted = 'Akzeptiert'; NotApplicable = 'N/A'
             AcceptedRisks = 'akzeptierte Risiken.'; AcceptedNotice = 'Diese Prüfungen sind fehlgeschlagen, werden aber durch eine dokumentierte Ausnahme mit Verantwortlichem und Ablaufdatum abgedeckt. Sie werden mit dem Status ACCEPTED aufgeführt.'
             Changes = 'Änderungen seit der Baseline'; BaselineGenerated = 'Baseline erstellt am '; CatalogLower = ', Katalog '; DifferentHost = 'Die Baseline stammt von einem anderen Host.'
-            NewlyFailing = 'Neu fehlgeschlagen'; Fixed = 'Behoben'; StillFailing = 'Weiterhin fehlgeschlagen'
+            NewlyFailing = 'Neu fehlgeschlagen'; Fixed = 'Behoben'; StillFailing = 'Weiterhin fehlgeschlagen'; NotConfirmedFixed = 'Nicht als behoben nachgewiesen'
             Evidence = 'Nachweise'; Generated = 'Erstellt (UTC)'; Mode = 'Modus'; Tool = 'Werkzeug'; Catalog = 'Katalog'; HostFingerprint = 'Host-Fingerprint'; FingerprintNote = 'Fingerprint-Hinweis'; Platform = 'Plattform'; Build = 'Build'
             PassLimits = 'Grenzen eines Pass'; SummaryByModule = 'Zusammenfassung nach BSI-Modul'; SummaryByPractice = 'Zusammenfassung nach Grundschutz++-Praxis'
             Module = 'Modul'; Practice = 'Praxis'; TitleCol = 'Titel'; PracticeNote = 'Die Zahlen enthalten jede Prüfung, die eine Anforderung dieser Praxis zitiert, einschließlich als ungeprüft markierter Zuordnungen.'
@@ -292,7 +292,7 @@ function Get-GsHtmlLabels {
         Pass = 'Pass'; Fail = 'Fail'; Error = 'Error'; Checks = 'Checks'; Accepted = 'Accepted'; NotApplicable = 'N/A'
         AcceptedRisks = 'accepted risk(s).'; AcceptedNotice = 'These checks fail, but a documented exception with an owner and an expiry date covers them. They are listed with status ACCEPTED.'
         Changes = 'Changes since baseline'; BaselineGenerated = 'Baseline generated '; CatalogLower = ', catalog '; DifferentHost = 'The baseline is from a different host.'
-        NewlyFailing = 'Newly failing'; Fixed = 'Fixed'; StillFailing = 'Still failing'
+        NewlyFailing = 'Newly failing'; Fixed = 'Fixed'; StillFailing = 'Still failing'; NotConfirmedFixed = 'Not confirmed fixed'
         Evidence = 'Evidence'; Generated = 'Generated (UTC)'; Mode = 'Mode'; Tool = 'Tool'; Catalog = 'Catalog'; HostFingerprint = 'Host fingerprint'; FingerprintNote = 'Fingerprint note'; Platform = 'Platform'; Build = 'build'
         PassLimits = 'Limits of a pass'; SummaryByModule = 'Summary by BSI module'; SummaryByPractice = 'Summary by Grundschutz++ practice'
         Module = 'Module'; Practice = 'Practice'; TitleCol = 'Title'; PracticeNote = 'Counts include every check that cites a control in that practice, including citations marked unverified.'
@@ -337,7 +337,7 @@ function ConvertTo-GsHtmlReport {
         [void]$b.AppendLine('<section class="card delta"><h2>' + $labels.Changes + '</h2>')
         [void]$b.AppendLine('<p>' + $labels.BaselineGenerated + (ConvertTo-GsHtmlText $cmp.baseline_generated_at) + $labels.CatalogLower + (ConvertTo-GsHtmlText $cmp.baseline_catalog_version) + '.' + $(if ($cmp.same_host -eq $false) { ' <strong>' + $labels.DifferentHost + '</strong>' } else { '' }) + '</p>')
         [void]$b.AppendLine('<p>' + $labels.NewlyFailing + ': ' + @($cmp.newly_failing).Count + ' &middot; ' + $labels.Fixed + ': ' + @($cmp.fixed).Count + ' &middot; ' + $labels.StillFailing + ': ' + @($cmp.still_failing).Count + '</p>')
-        foreach ($group in @(@($labels.NewlyFailing, $cmp.newly_failing), @($labels.Fixed, $cmp.fixed))) {
+        foreach ($group in @(@($labels.NewlyFailing, $cmp.newly_failing), @($labels.Fixed, $cmp.fixed), @($labels.NotConfirmedFixed, $cmp.not_confirmed_fixed))) {
             if (@($group[1]).Count -gt 0) {
                 [void]$b.AppendLine('<p><strong>' + $group[0] + '</strong></p><ul>')
                 foreach ($item in @($group[1])) {
@@ -457,6 +457,8 @@ function Get-GsMarkdownLabels {
             Count                = 'Anzahl'
             NewlyFailingRow      = 'Neu fehlgeschlagen'
             FixedRow             = 'Behoben'
+            NotConfirmedFixedRow = 'Nicht als behoben nachgewiesen'
+            NotConfirmedFixedItem = '- Nicht als behoben nachgewiesen: '
             StillFailingRow      = 'Weiterhin fehlgeschlagen'
             NewChecksRow         = 'Neue Prüfungen'
             RemovedChecksRow     = 'Entfernte Prüfungen'
@@ -508,6 +510,8 @@ function Get-GsMarkdownLabels {
         Count                = 'Count'
         NewlyFailingRow      = 'Newly failing'
         FixedRow             = 'Fixed'
+        NotConfirmedFixedRow = 'Not confirmed fixed'
+        NotConfirmedFixedItem = '- Not confirmed fixed: '
         StillFailingRow      = 'Still failing'
         NewChecksRow         = 'New checks'
         RemovedChecksRow     = 'Removed checks'
@@ -600,6 +604,7 @@ function ConvertTo-GsMarkdownReport {
         $lines.Add('| --- | --- |')
         $lines.Add('| ' + $labels.NewlyFailingRow + ' | ' + @($cmp.newly_failing).Count + ' |')
         $lines.Add('| ' + $labels.FixedRow + ' | ' + @($cmp.fixed).Count + ' |')
+        $lines.Add('| ' + $labels.NotConfirmedFixedRow + ' | ' + @($cmp.not_confirmed_fixed).Count + ' |')
         $lines.Add('| ' + $labels.StillFailingRow + ' | ' + @($cmp.still_failing).Count + ' |')
         $lines.Add('| ' + $labels.NewChecksRow + ' | ' + @($cmp.new_checks).Count + ' |')
         $lines.Add('| ' + $labels.RemovedChecksRow + ' | ' + @($cmp.removed_checks).Count + ' |')
@@ -609,6 +614,9 @@ function ConvertTo-GsMarkdownReport {
         }
         foreach ($item in @($cmp.fixed)) {
             $lines.Add($labels.FixedItem + $item.id + ' ' + (ConvertTo-GsMarkdownCell $item.title) + ' (' + $item.before + ' -> ' + $item.after + ')')
+        }
+        foreach ($item in @($cmp.not_confirmed_fixed)) {
+            $lines.Add($labels.NotConfirmedFixedItem + $item.id + ' ' + (ConvertTo-GsMarkdownCell $item.title) + ' (' + $item.before + ' -> ' + $item.after + ')')
         }
         $lines.Add('')
     }

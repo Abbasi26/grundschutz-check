@@ -111,7 +111,7 @@ Keep the JSON report of a run and use it as a baseline next time:
 pwsh -NoProfile -File ./Invoke-GrundschutzCheck.ps1 -BaselinePath ./last-month/grundschutzcheck-report.json -FailOnRegression
 ```
 
-The reports get a "Changes since baseline" section: newly failing, fixed, still failing, new and removed checks, and a warning when the baseline comes from a different host fingerprint. The JSON report has the same data under `comparison`. With `-FailOnRegression` the script exits 1 only when a check newly fails, so you can adopt the catalog on an existing fleet and ratchet from there. Errors still exit 2.
+The reports get a "Changes since baseline" section: newly failing, fixed (now passing), still failing, not confirmed fixed (such as a newly accepted exception or a no-longer-applicable check), and new and removed checks, and a warning when the baseline comes from a different host fingerprint. The JSON report has the same data under `comparison`, including `not_confirmed_fixed` for those transitions rather than `fixed`. With `-FailOnRegression` the script exits 1 only when a check newly fails, so you can adopt the catalog on an existing fleet and ratchet from there. Errors still exit 2.
 
 `-FailOnSeverity critical|high|medium|low|informational` limits exit code 1 to failures at that catalog severity or above, for example `-FailOnSeverity high` to let medium and low failures through a pipeline. Accepted risks do not count. Together with `-FailOnRegression` it filters the newly failing checks. Errors still exit 2, and the reports list every result as before.
 
