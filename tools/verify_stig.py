@@ -119,14 +119,27 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("xccdf", type=Path, help="Local Windows 11 STIG ZIP or extracted manual XCCDF XML")
     parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="Catalog JSON to verify")
+    parser.add_argument("--json", action="store_true", help="Write one JSON result to stdout")
     args = parser.parse_args(argv)
     try:
         expected_label, expected_rules = catalog_references(args.catalog)
         label, rules = read_benchmark(args.xccdf)
     except (OSError, ValueError, ET.ParseError, zipfile.BadZipFile, RuntimeError) as error:
-        print(f"Unable to verify STIG references: {error}", file=sys.stderr)
+        if args.json:
+            print(json.dumps({"status": "error", "error": str(error)}))
+        else:
+            print(f"Unable to verify STIG references: {error}", file=sys.stderr)
         return 2
     problems = compare(label, rules, expected_label, expected_rules)
+    if args.json:
+        print(json.dumps({
+            "status": "mismatch" if problems else "match",
+            "benchmark_release": label or None,
+            "catalog_release": expected_label,
+            "citation_count": len(expected_rules),
+            "problems": problems,
+        }))
+        return 1 if problems else 0
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:

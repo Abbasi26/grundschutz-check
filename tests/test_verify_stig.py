@@ -121,3 +121,39 @@ def test_new_references_keep_defensive_check_values_and_bsi_primary():
     for check, citations in ((password, ["WN11-AC-000030"]), (shares, ["WN11-SO-000150"])):
         assert check["references"][0]["framework"] != "disa-stig"
         assert [ref["requirement_id"] for ref in check["references"] if ref["framework"] == "disa-stig"] == citations
+
+
+def test_json_match():
+    result = run(FIXTURE, "--json")
+    assert result.returncode == 0
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
+    assert data == {
+        "status": "match",
+        "benchmark_release": "V2R11",
+        "catalog_release": "V2R11",
+        "citation_count": data["citation_count"],
+        "problems": [],
+    }
+    assert data["citation_count"] > 0
+
+
+def test_json_mismatch(scratch_dir):
+    text = FIXTURE.read_text(encoding="utf-8").replace("Release: 11", "Release: 12")
+    result = run(scratch(scratch_dir, "json-release.xml", text), "--json")
+    assert result.returncode == 1
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
+    assert data["status"] == "mismatch"
+    assert data["benchmark_release"] == "V2R12"
+    assert data["catalog_release"] == "V2R11"
+    assert data["problems"] == ["benchmark is V2R12, catalog cites V2R11"]
+
+
+def test_json_invalid_input(scratch_dir):
+    result = run(scratch(scratch_dir, "json-invalid.xml", "<broken>"), "--json")
+    assert result.returncode == 2
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
+    assert data["status"] == "error"
+    assert data["error"]
