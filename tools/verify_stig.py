@@ -68,7 +68,7 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
 
 
 def catalog_references(path: Path) -> tuple[str, dict]:
-    document = json.loads(path.read_text(encoding="utf-8"))
+    document = json.loads(path.read_bytes())
     try:
         sources = {}
         for source in document["catalog"]["sources"]:
@@ -118,7 +118,7 @@ def compare(label: str, rules: dict, expected_label: str, expected_rules: dict) 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("xccdf", type=Path, help="Local Windows 11 STIG ZIP or extracted manual XCCDF XML")
-    parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="Catalog JSON to verify")
+    parser.add_argument("--catalog", type=Path, default=DEFAULT_CATALOG, help="Catalog JSON to verify (UTF-8 or UTF-16)")
     parser.add_argument("--json", action="store_true", help="Write one JSON result to stdout")
     args = parser.parse_args(argv)
     try:

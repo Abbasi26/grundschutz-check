@@ -157,3 +157,17 @@ def test_json_invalid_input(scratch_dir):
     data = json.loads(result.stdout)
     assert data["status"] == "error"
     assert data["error"]
+
+
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16-le", "utf-16-be"])
+def test_catalog_with_unicode_bom(scratch_dir, encoding):
+    import codecs
+
+    original = ROOT / "catalog" / "windows11-client.json"
+    content = original.read_text(encoding="utf-8")
+    prefix = {"utf-8-sig": b"", "utf-16-le": codecs.BOM_UTF16_LE, "utf-16-be": codecs.BOM_UTF16_BE}[encoding]
+    path = scratch_dir / f"catalog-{encoding}.json"
+    path.write_bytes(prefix + content.encode(encoding))
+    result = run(FIXTURE, "--catalog", str(path), "--json")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)["status"] == "match"
