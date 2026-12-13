@@ -1557,11 +1557,25 @@ def main(argv: list[str]) -> int:
     catalog_text = dump(catalog)
     evidence_text = dump(evidence)
     if args.check:
-        current_catalog = CATALOG_PATH.read_text(encoding="utf-8") if CATALOG_PATH.exists() else ""
-        current_evidence = EVIDENCE_PATH.read_text(encoding="utf-8") if EVIDENCE_PATH.exists() else ""
-        if current_catalog != catalog_text or current_evidence != evidence_text:
-            print("catalog or demo evidence is out of date. Run: python3 tools/build_catalog.py --write", file=sys.stderr)
-            return 1
+        status = 0
+        for path, expected in ((CATALOG_PATH, catalog_text), (EVIDENCE_PATH, evidence_text)):
+            name = path.relative_to(ROOT).as_posix()
+            try:
+                current = path.read_text(encoding="utf-8")
+            except FileNotFoundError:
+                print(f"{name}: missing", file=sys.stderr)
+                status = max(status, 1)
+            except (OSError, UnicodeError) as error:
+                print(f"{name}: unable to read: {error}", file=sys.stderr)
+                status = 2
+            else:
+                if current != expected:
+                    print(f"{name}: out of date", file=sys.stderr)
+                    status = max(status, 1)
+        if status:
+            if status == 1:
+                print("Run: python3 tools/build_catalog.py --write", file=sys.stderr)
+            return status
         print(f"catalog ok ({len(catalog['checks'])} checks)")
         return 0
     CATALOG_PATH.parent.mkdir(parents=True, exist_ok=True)

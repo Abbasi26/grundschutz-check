@@ -1,6 +1,7 @@
 """Offline checks for the generated GrundschutzCheck catalog."""
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -125,3 +126,40 @@ def test_catalog_validates_against_schema():
     catalog["catalog"]["limits"][0]["requirement_id"] = "NOT-ALLOWED"
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(catalog, schema)
+
+
+@pytest.mark.parametrize(
+    ("break_catalog", "break_evidence", "messages", "code"),
+    [
+        ("stale", None, ["catalog/windows11-client.json: out of date"], 1),
+        (None, "missing", ["demo/evidence.json: missing"], 1),
+        ("stale", "missing", ["catalog/windows11-client.json: out of date", "demo/evidence.json: missing"], 1),
+        ("invalid", "stale", ["catalog/windows11-client.json: unable to read", "demo/evidence.json: out of date"], 2),
+    ],
+)
+def test_builder_check_names_affected_outputs_without_writing(tmp_path, break_catalog, break_evidence, messages, code):
+    builder = tmp_path / "tools" / "build_catalog.py"
+    builder.parent.mkdir()
+    shutil.copyfile(ROOT / "tools" / "build_catalog.py", builder)
+    files = ("catalog/windows11-client.json", "demo/evidence.json")
+    for name, state in zip(files, (break_catalog, break_evidence)):
+        path = tmp_path / name
+        path.parent.mkdir()
+        if state is None:
+            shutil.copyfile(ROOT / name, path)
+        elif state == "stale":
+            path.write_bytes(b"{}")
+        elif state == "invalid":
+            path.write_bytes(b"\xff")
+    before = {name: (tmp_path / name).read_bytes() for name in files if (tmp_path / name).exists()}
+    result = subprocess.run(
+        [sys.executable, str(builder), "--check"], cwd=tmp_path, check=False, capture_output=True, text=True,
+    )
+    assert result.returncode == code
+    assert result.stdout == ""
+    assert "Traceback" not in result.stderr
+    for message in messages:
+        assert message in result.stderr
+    assert ("--write" in result.stderr) == (code == 1)
+    after = {name: (tmp_path / name).read_bytes() for name in files if (tmp_path / name).exists()}
+    assert after == before
