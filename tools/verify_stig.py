@@ -82,7 +82,13 @@ def catalog_references(path: Path) -> tuple[str, dict]:
             for ref in check["references"]:
                 if ref["framework"] != "disa-stig":
                     continue
-                source = sources[ref["source_id"]]
+                source_id = ref["source_id"]
+                if source_id not in sources:
+                    raise ValueError(
+                        f"Check {check.get('id', 'unknown')} cites {ref.get('requirement_id', 'unknown')} "
+                        f"with unknown catalog source {source_id!r}"
+                    )
+                source = sources[source_id]
                 version = source["version"]
                 if not isinstance(version, str) or not re.fullmatch(r"V\d+R\d+", version):
                     raise ValueError("STIG source version must have the form V2R11")

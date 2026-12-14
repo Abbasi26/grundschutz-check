@@ -171,3 +171,27 @@ def test_catalog_with_unicode_bom(scratch_dir, encoding):
     result = run(FIXTURE, "--catalog", str(path), "--json")
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout)["status"] == "match"
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+def test_unknown_stig_source_identifies_exact_citation(scratch_dir, as_json):
+    document = json.loads((ROOT / "catalog" / "windows11-client.json").read_bytes())
+    check, citation = next((check, ref) for check in document["checks"] for ref in check["references"]
+                           if ref["framework"] == "disa-stig")
+    citation["source_id"] = "missing-source-example"
+    catalog = scratch(scratch_dir, f"unknown-source-{as_json}.json", json.dumps(document))
+    args = ["--catalog", str(catalog)]
+    if as_json:
+        args.append("--json")
+    result = run(FIXTURE, *args)
+    assert result.returncode == 2
+    if as_json:
+        data = json.loads(result.stdout)
+        assert data["status"] == "error"
+        assert result.stderr == ""
+        message = data["error"]
+    else:
+        assert result.stdout == ""
+        message = result.stderr
+    assert f"Check {check['id']} cites {citation['requirement_id']}" in message
+    assert "unknown catalog source 'missing-source-example'" in message
