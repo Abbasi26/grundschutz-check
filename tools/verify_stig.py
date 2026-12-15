@@ -67,8 +67,17 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
     return label, rules
 
 
+def unique_catalog_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON field {key!r} in catalog")
+        result[key] = value
+    return result
+
+
 def catalog_references(path: Path) -> tuple[str, dict]:
-    document = json.loads(path.read_bytes())
+    document = json.loads(path.read_bytes(), object_pairs_hook=unique_catalog_fields)
     try:
         sources = {}
         for source in document["catalog"]["sources"]:

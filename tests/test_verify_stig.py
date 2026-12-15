@@ -195,3 +195,24 @@ def test_unknown_stig_source_identifies_exact_citation(scratch_dir, as_json):
         message = result.stderr
     assert f"Check {check['id']} cites {citation['requirement_id']}" in message
     assert "unknown catalog source 'missing-source-example'" in message
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+def test_duplicate_catalog_field_is_rejected(scratch_dir, as_json):
+    original = (ROOT / "catalog" / "windows11-client.json").read_text(encoding="utf-8")
+    # Keep both values the same to ensure this is rejected even when the citations match.
+    field = '"requirement_id": "WN11-AC-000030"'
+    assert field in original
+    content = original.replace(field, f"{field}, {field}", 1)
+    catalog = scratch(scratch_dir, f"duplicate-field-{as_json}.json", content)
+    result = run(FIXTURE, "--catalog", str(catalog), *(["--json"] if as_json else []))
+    assert result.returncode == 2
+    if as_json:
+        assert result.stderr == ""
+        assert json.loads(result.stdout) == {
+            "status": "error",
+            "error": "duplicate JSON field 'requirement_id' in catalog",
+        }
+    else:
+        assert result.stdout == ""
+        assert "duplicate JSON field 'requirement_id' in catalog" in result.stderr
