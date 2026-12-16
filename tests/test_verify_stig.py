@@ -216,3 +216,25 @@ def test_duplicate_catalog_field_is_rejected(scratch_dir, as_json):
     else:
         assert result.stdout == ""
         assert "duplicate JSON field 'requirement_id' in catalog" in result.stderr
+
+
+@pytest.mark.parametrize("kind", ["version", "release element", "release value"])
+def test_ambiguous_benchmark_release_metadata_cannot_match(scratch_dir, kind):
+    fixture = FIXTURE.read_text(encoding="utf-8")
+    if kind == "version":
+        original = "<version>2</version>"
+        replacement = original + "<version>9</version>"
+    elif kind == "release element":
+        original = '<plain-text id="release-info">'
+        replacement = '<plain-text id="release-info">Release: 11</plain-text>' + original
+    else:
+        original = "Release: 11"
+        replacement = "Release: 11; Release: 99"
+    assert original in fixture
+    benchmark = scratch(scratch_dir, "ambiguous-" + kind + ".xml", fixture.replace(original, replacement, 1))
+    result = run(benchmark, "--json")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
+    assert data["status"] == "error"
+    assert "ambiguous benchmark" in data["error"]
