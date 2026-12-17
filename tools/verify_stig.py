@@ -48,10 +48,16 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
     if not namespace or root.get("id") != "Microsoft_Windows_11_STIG":
         raise ValueError("expected a Microsoft Windows 11 STIG XCCDF benchmark")
     ns = {"x": namespace}
-    version = root.findtext("x:version", default="", namespaces=ns).strip()
-    release = root.findtext("x:plain-text[@id='release-info']", default="", namespaces=ns)
-    match = re.search(r"Release:\s*(\d+)", release)
-    label = f"V{version}R{match.group(1)}" if version.isascii() and version.isdigit() and match else ""
+    versions = root.findall("x:version", ns)
+    releases = root.findall("x:plain-text[@id='release-info']", ns)
+    if len(versions) > 1 or len(releases) > 1:
+        raise ValueError("ambiguous benchmark version or release-info")
+    version = (versions[0].text or "").strip() if versions else ""
+    release = (releases[0].text or "") if releases else ""
+    matches = re.findall(r"Release:\s*([0-9]+)", release)
+    if len(matches) > 1:
+        raise ValueError("ambiguous benchmark release-info: multiple Release values")
+    label = f"V{version}R{matches[0]}" if version.isascii() and version.isdigit() and matches else ""
     rules = {}
     for group in root.findall(".//x:Group", ns):
         for rule in group.findall("x:Rule", ns):
