@@ -61,7 +61,10 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
     rules = {}
     for group in root.findall(".//x:Group", ns):
         for rule in group.findall("x:Rule", ns):
-            stig_id = rule.findtext("x:version", default="", namespaces=ns).strip()
+            rule_versions = rule.findall("x:version", ns)
+            if len(rule_versions) > 1:
+                raise ValueError(f"Rule {rule.get('id', '(unknown)')} has multiple version elements")
+            stig_id = (rule_versions[0].text or "").strip() if rule_versions else ""
             if not stig_id.startswith("WN11-"):
                 continue
             if stig_id in rules:
