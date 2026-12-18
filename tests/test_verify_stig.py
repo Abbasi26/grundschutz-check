@@ -238,3 +238,18 @@ def test_ambiguous_benchmark_release_metadata_cannot_match(scratch_dir, kind):
     data = json.loads(result.stdout)
     assert data["status"] == "error"
     assert "ambiguous benchmark" in data["error"]
+
+
+@pytest.mark.parametrize("conflicting_version", ["WN11-AC-999999", "not-a-stig-id"])
+def test_ambiguous_stig_rule_metadata_cannot_match(scratch_dir, conflicting_version):
+    fixture = FIXTURE.read_text(encoding="utf-8")
+    original = "<version>WN11-AC-000020</version>"
+    assert original in fixture
+    replacement = original + f"<version>{conflicting_version}</version>"
+    benchmark = scratch(scratch_dir, "ambiguous-rule-version.xml", fixture.replace(original, replacement, 1))
+    result = run(benchmark, "--json")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
+    assert data["status"] == "error"
+    assert "Rule SV-253300r1256653_rule has multiple version elements" in data["error"]
