@@ -63,10 +63,11 @@ def test_missing_rule_is_reported(scratch_dir):
     assert result.returncode == 1
     assert "WN11-CC-000326 is not in the benchmark" in result.stderr
 
-def test_reads_manual_xml_directly_from_zip(scratch_dir):
+@pytest.mark.parametrize("separator", ["/", "\\"])
+def test_reads_manual_xml_directly_from_zip(scratch_dir, separator):
     archive = scratch_dir / "official-layout.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
-        output.writestr("nested/U_MS_Windows_11_STIG_V2R11_Manual-xccdf.xml", FIXTURE.read_bytes())
+        output.writestr(f"nested{separator}U_MS_Windows_11_STIG_V2R11_Manual-xccdf.xml", FIXTURE.read_bytes())
         output.writestr("unrelated.xml", "<unrelated/>")
     result = run(archive)
     assert result.returncode == 0, result.stderr
