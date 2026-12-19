@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 
 DEFAULT_CATALOG = Path(__file__).resolve().parents[1] / "catalog" / "windows11-client.json"
 MAX_XML_BYTES = 16 * 1024 * 1024
-MANUAL_XML = re.compile(r"U_MS_Windows_11_STIG_V\d+R\d+_Manual-xccdf\.xml", re.I)
+MANUAL_XML = re.compile(r"U_MS_Windows_11_STIG_V\d+R\d+_Manual-xccdf\.xml", re.IGNORECASE)
 NAMESPACES = ("http://checklists.nist.gov/xccdf/1.1", "http://checklists.nist.gov/xccdf/1.2")
 
 
@@ -26,7 +26,7 @@ def xml_bytes(path: Path) -> bytes:
         with zipfile.ZipFile(path) as archive:
             members = [
                 m for m in archive.infolist()
-                if not m.is_dir() and MANUAL_XML.fullmatch(PurePosixPath(m.filename).name)
+                if not m.is_dir() and MANUAL_XML.fullmatch(PurePosixPath(m.filename.replace("\\", "/")).name)
             ]
             if len(members) != 1:
                 raise ValueError("ZIP must contain exactly one Windows 11 manual STIG XCCDF file")
