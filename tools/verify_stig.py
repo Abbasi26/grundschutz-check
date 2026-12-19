@@ -7,6 +7,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 DEFAULT_CATALOG = Path(__file__).resolve().parents[1] / "catalog" / "windows11-client.json"
@@ -32,8 +33,11 @@ def xml_bytes(path: Path) -> bytes:
             member = members[0]
             if member.file_size > MAX_XML_BYTES:
                 raise ValueError("XCCDF exceeds the 16 MiB size limit")
-            with archive.open(member) as stream:
-                content = stream.read(MAX_XML_BYTES + 1)
+            try:
+                with archive.open(member) as stream:
+                    content = stream.read(MAX_XML_BYTES + 1)
+            except zlib.error as error:
+                raise ValueError("cannot decompress the Windows 11 manual STIG XCCDF ZIP member") from error
     else:
         with path.open("rb") as stream:
             content = stream.read(MAX_XML_BYTES + 1)

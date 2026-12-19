@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -253,3 +254,32 @@ def test_ambiguous_stig_rule_metadata_cannot_match(scratch_dir, conflicting_vers
     data = json.loads(result.stdout)
     assert data["status"] == "error"
     assert "Rule SV-253300r1256653_rule has multiple version elements" in data["error"]
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+def test_corrupt_deflate_reports_readable_error(tmp_path, as_json):
+    archive = tmp_path / "damaged.zip"
+    member = "U_MS_Windows_11_STIG_V2R11_Manual-xccdf.xml"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
+        output.writestr(member, FIXTURE.read_bytes())
+    with zipfile.ZipFile(archive) as source:
+        offset = source.getinfo(member).header_offset
+    content = bytearray(archive.read_bytes())
+    name_size, extra_size = struct.unpack_from("<HH", content, offset + 26)
+    # Damage only the first DEFLATE block header, keeping ZIP metadata intact.
+    index = offset + 30 + name_size + extra_size
+    content[index] = (content[index] & 0xF8) | 0x07
+    archive.write_bytes(content)
+
+    result = run(archive, *(["--json"] if as_json else []))
+    assert result.returncode == 2, result.stderr
+    if as_json:
+        assert result.stderr == ""
+        assert json.loads(result.stdout) == {
+            "status": "error",
+            "error": "cannot decompress the Windows 11 manual STIG XCCDF ZIP member",
+        }
+    else:
+        assert result.stdout == ""
+        assert "cannot decompress the Windows 11 manual STIG XCCDF ZIP member" in result.stderr
+        assert "Traceback" not in result.stderr
