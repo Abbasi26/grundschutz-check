@@ -1547,8 +1547,9 @@ def dump(document: dict) -> str:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Build or check the GrundschutzCheck catalog.")
-    parser.add_argument("--write", action="store_true", help="Write catalog/windows11-client.json and demo/evidence.json")
-    parser.add_argument("--check", action="store_true", help="Exit 1 if the committed JSON differs from the builder")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--write", action="store_true", help="Write catalog/windows11-client.json and demo/evidence.json")
+    mode.add_argument("--check", action="store_true", help="Exit 1 if the committed JSON differs from the builder")
     args = parser.parse_args(argv)
     if not args.write and not args.check:
         args.write = True
