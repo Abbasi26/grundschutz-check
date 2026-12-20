@@ -163,3 +163,17 @@ def test_builder_check_names_affected_outputs_without_writing(tmp_path, break_ca
     assert ("--write" in result.stderr) == (code == 1)
     after = {name: (tmp_path / name).read_bytes() for name in files if (tmp_path / name).exists()}
     assert after == before
+
+
+def test_builder_rejects_conflicting_modes(tmp_path):
+    builder = tmp_path / "tools" / "build_catalog.py"
+    builder.parent.mkdir()
+    shutil.copyfile(ROOT / "tools" / "build_catalog.py", builder)
+    result = subprocess.run(
+        [sys.executable, str(builder), "--check", "--write"], cwd=tmp_path, check=False, capture_output=True, text=True,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "not allowed with argument" in result.stderr
+    assert not (tmp_path / "catalog").exists()
+    assert not (tmp_path / "demo").exists()
