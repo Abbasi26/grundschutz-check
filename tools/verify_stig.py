@@ -62,6 +62,11 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
     if len(matches) > 1:
         raise ValueError("ambiguous benchmark release-info: multiple Release values")
     label = f"V{version}R{matches[0]}" if version.isascii() and version.isdigit() and matches else ""
+    xml_lang = "{http://www.w3.org/XML/1998/namespace}lang"
+    locales = {root: root.get(xml_lang, "").lower()}
+    for parent in root.iter():
+        for child in parent:
+            locales[child] = child.get(xml_lang, locales[parent]).lower()
     rules = {}
     for group in root.findall(".//x:Group", ns):
         for rule in group.findall("x:Rule", ns):
@@ -73,10 +78,15 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
                 continue
             if stig_id in rules:
                 raise ValueError(f"duplicate rule {stig_id} in benchmark")
-            rules[stig_id] = (
-                group.get("id", ""), rule.get("id", ""),
-                rule.findtext("x:title", default="", namespaces=ns).strip(),
-            )
+            titles = rule.findall("x:title", ns)
+            by_locale = {}
+            for element in titles:
+                locale = locales[element]
+                value = (element.text or "").strip()
+                if by_locale.setdefault(locale, value) != value:
+                    raise ValueError(f"Rule {rule.get('id', '(unknown)')} has conflicting titles for the same language")
+            title = (titles[0].text or "").strip() if titles else ""
+            rules[stig_id] = (group.get("id", ""), rule.get("id", ""), title)
     return label, rules
 
 
