@@ -73,10 +73,11 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
                 continue
             if stig_id in rules:
                 raise ValueError(f"duplicate rule {stig_id} in benchmark")
-            rules[stig_id] = (
-                group.get("id", ""), rule.get("id", ""),
-                rule.findtext("x:title", default="", namespaces=ns).strip(),
-            )
+            titles = rule.findall("x:title", ns)
+            if len(titles) > 1:
+                raise ValueError(f"Rule {rule.get('id', '(unknown)')} has multiple title elements")
+            title = (titles[0].text or "").strip() if titles else ""
+            rules[stig_id] = (group.get("id", ""), rule.get("id", ""), title)
     return label, rules
 
 

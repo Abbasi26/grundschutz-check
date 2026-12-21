@@ -284,3 +284,21 @@ def test_corrupt_deflate_reports_readable_error(tmp_path, as_json):
         assert result.stdout == ""
         assert "cannot decompress the Windows 11 manual STIG XCCDF ZIP member" in result.stderr
         assert "Traceback" not in result.stderr
+
+
+def test_ambiguous_stig_rule_title_cannot_match(scratch_dir):
+    fixture = FIXTURE.read_text(encoding="utf-8")
+    rule = '<Rule id="SV-253300r1256653_rule"'
+    start = fixture.index("<title>", fixture.index(rule))
+    end = fixture.index("</title>", start) + len("</title>")
+    benchmark = scratch(
+        scratch_dir, "ambiguous-rule-title.xml",
+        fixture[:end] + "<title>Conflicting rule title</title>" + fixture[end:],
+    )
+    result = run(benchmark, "--json")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert result.stderr == ""
+    assert json.loads(result.stdout) == {
+        "status": "error",
+        "error": "Rule SV-253300r1256653_rule has multiple title elements",
+    }
