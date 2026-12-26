@@ -85,8 +85,10 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
                 value = (element.text or "").strip()
                 if by_locale.setdefault(locale, value) != value:
                     raise ValueError(f"Rule {rule.get('id', '(unknown)')} has conflicting titles for the same language")
-            title = (titles[0].text or "").strip() if titles else ""
-            rules[stig_id] = (group.get("id", ""), rule.get("id", ""), title)
+            # A citation can use any title explicitly present in the XCCDF.
+            # Ordering translated titles must not change identifier verification.
+            title_values = tuple(sorted(set(by_locale.values())))
+            rules[stig_id] = (group.get("id", ""), rule.get("id", ""), title_values)
     return label, rules
 
 
@@ -148,7 +150,7 @@ def compare(label: str, rules: dict, expected_label: str, expected_rules: dict) 
         actual = rules.get(stig_id)
         if actual is None:
             problems.append(f"{stig_id} is not in the benchmark")
-        elif actual != expected:
+        elif actual[:2] != expected[:2] or expected[2] not in actual[2]:
             problems.append(f"{stig_id} differs: benchmark {actual}, catalog {expected}")
     return problems
 
