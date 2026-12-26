@@ -319,3 +319,17 @@ def test_rule_title_languages_inherit_from_rule(scratch_dir, language, expected)
     assert result.returncode == expected, result.stdout + result.stderr
     assert result.stderr == ""
     assert json.loads(result.stdout)["status"] == ("match" if expected == 0 else "error")
+
+
+def test_localized_title_order_does_not_change_citation_match(scratch_dir):
+    fixture = FIXTURE.read_text(encoding="utf-8")
+    rule = '<Rule id="SV-253300r1256653_rule"'
+    fixture = fixture.replace(rule, rule + ' xml:lang="en"', 1)
+    start = fixture.index("<title>", fixture.index(rule))
+    benchmark = scratch(
+        scratch_dir, "translated-first.xml",
+        fixture[:start] + '<title xml:lang="de">Übersetzter Titel</title>' + fixture[start:],
+    )
+    result = run(benchmark, "--json")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)["status"] == "match"
