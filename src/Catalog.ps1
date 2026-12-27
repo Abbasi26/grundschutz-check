@@ -46,7 +46,7 @@ function Test-GsHasProperty {
 }
 
 function Read-GsJsonFile {
-    param([Parameter(Mandatory = $true)][string]$Path)
+    param([Parameter(Mandatory = $true)][string]$Path, [switch]$RequireObject)
     if (-not (Test-Path -LiteralPath $Path)) {
         throw "File not found: $Path"
     }
@@ -54,6 +54,11 @@ function Read-GsJsonFile {
     $raw = [System.IO.File]::ReadAllText($Path, $utf8)
     if ($raw.Length -gt 0 -and [int][char]$raw[0] -eq 0xFEFF) {
         $raw = $raw.Substring(1)
+    }
+    # ConvertFrom-Json on older PowerShell can unwrap a root array containing
+    # one object, so enforce the root shape on the original JSON text.
+    if ($RequireObject -and -not $raw.TrimStart().StartsWith('{')) {
+        throw "JSON file $Path must contain a root object."
     }
     return ($raw | ConvertFrom-Json)
 }

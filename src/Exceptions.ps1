@@ -82,13 +82,30 @@ function Read-GsExceptionFile {
         $items = @(Read-GsCsvExceptionFile -Path $Path)
     }
     else {
-        $doc = Read-GsJsonFile -Path $Path
-        $rawItems = Get-GsProperty $doc 'exceptions'
-        if ($null -eq $rawItems) {
+        $doc = Read-GsJsonFile -Path $Path -RequireObject
+        # Read the property directly: a PowerShell function returning an array
+        # unwraps a single element and loses the JSON array/object distinction.
+        $rawItems = $null
+        if ($null -ne $doc -and $doc -is [pscustomobject]) {
+            $property = $doc.PSObject.Properties['exceptions']
+            if ($null -ne $property) { $rawItems = $property.Value }
+        }
+        if ($rawItems -isnot [array]) {
             throw "Exception file $Path needs an 'exceptions' array."
         }
         $index = 0
-        foreach ($item in (ConvertTo-GsArray $rawItems)) {
+        foreach ($item in $rawItems) {
+            if ($item -isnot [pscustomobject]) {
+                $problems.Add("exceptions[$index] must be a JSON object.")
+                $index += 1
+                continue
+            }
+            foreach ($field in @('check_id', 'reason', 'owner', 'expires', 'ticket')) {
+                $property = $item.PSObject.Properties[$field]
+                if ($null -ne $property -and $null -ne $property.Value -and $property.Value -isnot [string]) {
+                    $problems.Add("exceptions[$index] field '$field' must be a string.")
+                }
+            }
             $items += [pscustomobject][ordered]@{
                 where    = "exceptions[$index]"
                 check_id = [string](Get-GsProperty $item 'check_id')

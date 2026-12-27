@@ -97,6 +97,7 @@ GS-W11-004,"Passwords do not expire by policy; length and breach screening are e
 pwsh -NoProfile -File ./Invoke-GrundschutzCheck.ps1 -Demo -ExceptionPath examples/exceptions.example.csv -OutputDirectory ./grundschutzcheck-out
 ```
 
+- JSON requires an `exceptions` array of objects (an empty array is allowed); acceptance fields must be strings, not objects, arrays, numbers or booleans. Invalid input stops the run before writing reports.
 - A failing check with a current exception is reported as `accepted`, with reason, owner, expiry, and ticket in every report format. Accepted checks do not set exit code 1.
 - `-ExceptionExpiryWarningDays` sets the inclusive expiry-warning window for current applied exceptions and defaults to 30 days. HTML, Markdown, and JSON show the warning without changing status or exit codes. The example above uses a fixed date 11 days before `GS-W11-052` expires, so its 14-day warning is reproducible.
 - `check_id`, `reason`, `owner`, and `expires` (`yyyy-MM-dd`) are required. `ticket` may be empty. Unknown check ids and duplicates stop the run.

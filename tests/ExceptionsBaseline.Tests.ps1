@@ -92,6 +92,29 @@ Describe 'Exceptions (accepted risk)' {
         { Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:Work 'noarr') -ExceptionPath $path -Format Json } | Should -Throw "*'exceptions' array*"
     }
 
+    It 'rejects malformed JSON arrays and non-string acceptance fields before writing reports' {
+        $cases = @(
+            @{ json = '[{"exceptions":[]}]'; error = '*root object*' },
+            @{ json = '{"exceptions":{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":"2030-01-01"}}'; error = '*exceptions*array*' },
+            @{ json = '{"exceptions":[false]}'; error = '*must be a JSON object*' },
+            @{ json = '{"exceptions":[{"check_id":"GS-W11-004","reason":{"note":"r"},"owner":"o","expires":"2030-01-01"}]}'; error = '*reason*must be a string*' },
+            @{ json = '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":false,"expires":"2030-01-01"}]}'; error = '*owner*must be a string*' },
+            @{ json = '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":["o"],"expires":"2030-01-01"}]}'; error = '*owner*must be a string*' },
+            @{ json = '{"exceptions":[{"check_id":"GS-W11-004","reason":"r","owner":"o","expires":["2030-01-01"]}]}'; error = '*expires*must be a string*' }
+        )
+        $i = 0
+        foreach ($case in $cases) {
+            $path = Write-TestJson "invalid-json-$i.json" $case.json
+            $out = Join-Path $script:Work "invalid-json-out-$i"
+            { Invoke-GrundschutzCheck -Demo -ExceptionPath $path -OutputDirectory $out -Timestamp $script:Stamp -Format Json } | Should -Throw $case.error
+            Test-Path (Join-Path $out 'grundschutzcheck-report.json') | Should -BeFalse
+            $i += 1
+        }
+        $path = Write-TestJson 'empty-json.json' '{"exceptions":[]}'
+        $r = Invoke-GrundschutzCheck -Demo -ExceptionPath $path -OutputDirectory (Join-Path $script:Work 'empty-json') -Timestamp $script:Stamp -Format Json
+        $r.summary.accepted | Should -Be 0
+    }
+
     It 'accepts CSV exceptions like JSON in demo mode' {
         $jsonReport = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:Work 'ex-json') -Timestamp $script:Stamp -ExceptionPath $script:ExampleExceptions
         $csvReport = Invoke-GrundschutzCheck -Demo -OutputDirectory (Join-Path $script:Work 'ex-csv') -Timestamp $script:Stamp -ExceptionPath $script:ExampleExceptionsCsv
