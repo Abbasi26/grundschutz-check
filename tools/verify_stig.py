@@ -67,6 +67,18 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
     for parent in root.iter():
         for child in parent:
             locales[child] = child.get(xml_lang, locales[parent]).lower()
+    # Group and Rule identifiers must identify one element, even when a
+    # duplicate element has a different (or uncited) STIG version.
+    seen_ids = set()
+    for element in root.iter():
+        if element.tag not in (f"{{{namespace}}}Group", f"{{{namespace}}}Rule"):
+            continue
+        identifier = element.get("id")
+        if not identifier or not identifier.strip():
+            raise ValueError(f"{element.tag.rsplit('}', 1)[-1]} is missing its id")
+        if identifier in seen_ids:
+            raise ValueError(f"duplicate Group or Rule id {identifier!r} in benchmark")
+        seen_ids.add(identifier)
     rules = {}
     for group in root.findall(".//x:Group", ns):
         for rule in group.findall("x:Rule", ns):

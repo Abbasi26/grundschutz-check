@@ -333,3 +333,23 @@ def test_localized_title_order_does_not_change_citation_match(scratch_dir):
     result = run(benchmark, "--json")
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout)["status"] == "match"
+
+
+@pytest.mark.parametrize("extra,expected", [
+    ('<Group id="V-253300"><Rule id="SV-999999r1_rule"><version>WN11-AC-999999</version>'
+     '<title>Unrelated</title></Rule></Group>', "duplicate Group or Rule id 'V-253300'"),
+    ('<Group id="V-999999"><Rule id="SV-253300r1256653_rule"><version>WN11-AC-999999</version>'
+     '<title>Unrelated</title></Rule></Group>', "duplicate Group or Rule id 'SV-253300r1256653_rule'"),
+    ('<Group id="V-999999"><Rule><version>WN11-AC-999999</version>'
+     '<title>Unrelated</title></Rule></Group>', "Rule is missing its id"),
+    ('<Group><Rule id="SV-999999r1_rule"><version>WN11-AC-999999</version>'
+     '<title>Unrelated</title></Rule></Group>', "Group is missing its id"),
+])
+def test_ambiguous_xccdf_element_identifiers_are_rejected(scratch_dir, extra, expected):
+    fixture = FIXTURE.read_text(encoding="utf-8").replace("</Benchmark>", extra + "</Benchmark>")
+    result = run(scratch(scratch_dir, "ambiguous-identifiers.xml", fixture), "--json")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert result.stderr == ""
+    data = json.loads(result.stdout)
+    assert data["status"] == "error"
+    assert expected in data["error"]
