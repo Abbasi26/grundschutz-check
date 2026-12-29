@@ -369,3 +369,40 @@ def test_release_field_is_not_a_substring(scratch_dir):
     result = run(scratch(scratch_dir, "not-release.xml", text), "--json")
     assert result.returncode == 1
     assert json.loads(result.stdout)["benchmark_release"] is None
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+def test_root_rule_duplicate_stig_version_is_rejected(scratch_dir, as_json):
+    fixture = FIXTURE.read_text(encoding="utf-8").replace(
+        "</Benchmark>",
+        '<Rule id="SV-999999r1_rule"><version>WN11-AC-000020</version>'
+        '<title>Conflicting rule</title></Rule></Benchmark>',
+    )
+    result = run(scratch(scratch_dir, "root-rule.xml", fixture), *(["--json"] if as_json else []))
+    assert result.returncode == 2, result.stdout + result.stderr
+    if as_json:
+        assert json.loads(result.stdout)["status"] == "error"
+        assert "duplicate rule WN11-AC-000020" in json.loads(result.stdout)["error"]
+    else:
+        assert "duplicate rule WN11-AC-000020" in result.stderr
+
+
+def test_unrelated_root_rule_is_allowed(scratch_dir):
+    fixture = FIXTURE.read_text(encoding="utf-8").replace(
+        "</Benchmark>",
+        '<Rule id="SV-999999r1_rule"><version>WN11-AC-999999</version>'
+        '<title>Unrelated rule</title></Rule></Benchmark>',
+    )
+    result = run(scratch(scratch_dir, "unrelated-root-rule.xml", fixture), "--json")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_misplaced_rule_cannot_hide_duplicate_stig_version(scratch_dir):
+    fixture = FIXTURE.read_text(encoding="utf-8").replace(
+        "</Benchmark>",
+        '<Value id="V-999999"><Rule id="SV-999999r1_rule"><version>WN11-AC-000020</version>'
+        '<title>Hidden rule</title></Rule></Value></Benchmark>',
+    )
+    result = run(scratch(scratch_dir, "misplaced-rule.xml", fixture), "--json")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "Rule must be directly under Benchmark or Group" in json.loads(result.stdout)["error"]
