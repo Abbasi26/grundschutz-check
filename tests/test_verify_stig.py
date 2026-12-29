@@ -353,3 +353,19 @@ def test_ambiguous_xccdf_element_identifiers_are_rejected(scratch_dir, extra, ex
     data = json.loads(result.stdout)
     assert data["status"] == "error"
     assert expected in data["error"]
+
+
+@pytest.mark.parametrize("release", ["11.5", "11invalid", "11-rc1", "11; Release: nonsense"])
+def test_malformed_release_value_cannot_match(scratch_dir, release):
+    text = FIXTURE.read_text(encoding="utf-8").replace("Release: 11", "Release: " + release)
+    result = run(scratch(scratch_dir, "invalid-release.xml", text), "--json")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert json.loads(result.stdout)["status"] == "error"
+    assert result.stderr == ""
+
+
+def test_release_field_is_not_a_substring(scratch_dir):
+    text = FIXTURE.read_text(encoding="utf-8").replace("Release: 11", "NotRelease: 11")
+    result = run(scratch(scratch_dir, "not-release.xml", text), "--json")
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["benchmark_release"] is None

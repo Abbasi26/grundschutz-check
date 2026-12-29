@@ -58,9 +58,11 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
         raise ValueError("ambiguous benchmark version or release-info")
     version = (versions[0].text or "").strip() if versions else ""
     release = (releases[0].text or "") if releases else ""
-    matches = re.findall(r"Release:\s*([0-9]+)", release)
+    matches = re.findall(r"(?<![\w-])Release:\s*([^\s;]*)", release)
     if len(matches) > 1:
         raise ValueError("ambiguous benchmark release-info: multiple Release values")
+    if matches and not re.fullmatch(r"[0-9]+", matches[0]):
+        raise ValueError("benchmark release-info contains an invalid Release value")
     label = f"V{version}R{matches[0]}" if version.isascii() and version.isdigit() and matches else ""
     xml_lang = "{http://www.w3.org/XML/1998/namespace}lang"
     locales = {root: root.get(xml_lang, "").lower()}
