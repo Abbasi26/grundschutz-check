@@ -82,8 +82,13 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
             raise ValueError(f"duplicate Group or Rule id {identifier!r} in benchmark")
         seen_ids.add(identifier)
     rules = {}
-    for group in root.findall(".//x:Group", ns):
+    # XCCDF also permits Rules directly under Benchmark. They have no
+    # Group identifier, but their STIG version still participates in
+    # duplicate detection and must not silently disappear from the index.
+    indexed_rules = set()
+    for group in [root, *root.findall(".//x:Group", ns)]:
         for rule in group.findall("x:Rule", ns):
+            indexed_rules.add(rule)
             rule_versions = rule.findall("x:version", ns)
             if len(rule_versions) > 1:
                 raise ValueError(f"Rule {rule.get('id', '(unknown)')} has multiple version elements")
@@ -102,7 +107,10 @@ def read_benchmark(path: Path) -> tuple[str, dict]:
             # A citation can use any title explicitly present in the XCCDF.
             # Ordering translated titles must not change identifier verification.
             title_values = tuple(sorted(set(by_locale.values())))
-            rules[stig_id] = (group.get("id", ""), rule.get("id", ""), title_values)
+            group_id = "" if group is root else group.get("id", "")
+            rules[stig_id] = (group_id, rule.get("id", ""), title_values)
+    if any(rule not in indexed_rules for rule in root.findall(".//x:Rule", ns)):
+        raise ValueError("Rule must be directly under Benchmark or Group")
     return label, rules
 
 
